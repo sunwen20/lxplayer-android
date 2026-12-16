@@ -81,10 +81,10 @@ new_lv = r'''        root.addView(lyricView);
 m = rep(m, old_lv, new_lv, 'lyricView')
 
 # 2.3 导入音源按钮 -> 音源管理
-old_btn = '''        row1.addView(btn("\u5bfc\u5165\u97f3\u6e90", new View.OnClickListener() {
+old_btn = r'''        row1.addView(btn("\u5bfc\u5165\u97f3\u6e90", new View.OnClickListener() {
             public void onClick(View v) { pickFile(REQ_SRC); }
         }), lp1());'''
-new_btn = '''        row1.addView(btn("\u97f3\u6e90\u7ba1\u7406", new View.OnClickListener() {
+new_btn = r'''        row1.addView(btn("\u97f3\u6e90\u7ba1\u7406", new View.OnClickListener() {
             public void onClick(View v) { showSources(); }
         }), lp1());'''
 m = rep(m, old_btn, new_btn, 'importBtn')
@@ -208,8 +208,8 @@ add_src = r'''    /** \u67e5\u770b / \u5207\u6362 / \u5bfc\u5165\u97f3\u6e90\u30
 m = rep(m, old_eq, add_src + old_eq, 'showEq')
 
 # 2.5 默认音源名改成无源直连
-m = rep(m, '    private String engineName = "\\u672a\\u5bfc\\u5165\\u97f3\\u6e90";',
-        '    private String engineName = "\\u65e0\\u97f3\\u6e90\\uff08\\u9177\\u6211\\u76f4\\u8fde\\uff09";', 'engineName')
+m = rep(m, r'    private String engineName = "\u672a\u5bfc\u5165\u97f3\u6e90";',
+        r'    private String engineName = "\u65e0\u97f3\u6e90\uff08\u9177\u6211\u76f4\u8fde\uff09";', 'engineName')
 
 io.open(M, 'w', encoding='utf-8').write(m)
 print('MainActivity patched')
