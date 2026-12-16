@@ -15,12 +15,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply lyric patch
+      - name: Apply patches
         run: |
           python3 tools/patch_lrc.py
+          python3 tools/patch_v3.py
           git config user.email "ci@local"
           git config user.name "ci"
-          git commit -am "fix: kw lyric retry [skip ci]" || true
+          git commit -am "fix: apply patch v3 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
@@ -63,3 +64,13 @@ jobs:
           prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Commit log on failure
+        if: failure()
+        run: |
+          git config user.email "ci@local"
+          git config user.name "ci"
+          cp build.log ci.log 2>/dev/null || true
+          git add -f ci.log || true
+          git commit -m "ci: log [skip ci]" || true
+          git push || true
