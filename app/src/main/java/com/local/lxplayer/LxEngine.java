@@ -26,6 +26,9 @@ public class LxEngine implements LxBridge {
 
     private static final String TAG = "LXE";
 
+    /** 同一时刻只允许一个脚本实例在工作，QuickJS 不能并发使用。 */
+    private static final Object GATE = new Object();
+
     private final QuickJs js;
     private String initedJson = "";
 
@@ -64,12 +67,16 @@ public class LxEngine implements LxBridge {
     }
 
     private static final String PRELUDE = String.join("\n",
-            "var __lx = { handlers:{}, done:null, err:null, inited:null };",
+            "var __lx = { handlers:{}, done:null, err:null, inited:null, timers:{}, due:{}, tid:1 };",
             "var console = { log:function(){}, info:function(){}, warn:function(){}, error:function(){}, debug:function(){}, group:function(){}, groupEnd:function(){}, table:function(){}, time:function(){}, timeEnd:function(){} };",
-            "var setTimeout = function(fn, ms){ return 0; };",
-            "var clearTimeout = function(id){};",
-            "var setInterval = function(fn, ms){ return 0; };",
-            "var clearInterval = function(id){};",
+            "var setTimeout = function(fn, ms){ var id = __lx.tid++; __lx.timers[id] = fn; __lx.due[id] = Date.now() + (ms || 0); return id; };",
+            "var clearTimeout = function(id){ delete __lx.timers[id]; delete __lx.due[id]; };",
+            "var setInterval = function(fn, ms){ var id = __lx.tid++; __lx.timers[id] = fn; __lx.due[id] = Date.now() + (ms || 0); return id; };",
+            "var clearInterval = function(id){ delete __lx.timers[id]; delete __lx.due[id]; };",
+            "__lx.runDue = function(){ var now = Date.now(), k, n = 0, f; var fire = [];",
+            "  for (k in __lx.timers) { if (__lx.due[k] <= now) fire.push(k); }",
+            "  for (var i = 0; i < fire.length; i++) { k = fire[i]; f = __lx.timers[k]; delete __lx.timers[k]; delete __lx.due[k]; try { f(); n++; } catch(e) { } }",
+            "  return n; };",
             "var __B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';",
             "function __toU8(d){",
             "  if (d instanceof Uint8Array) return d;",
@@ -157,6 +164,12 @@ public class LxEngine implements LxBridge {
     );
 
     public String resolveUrl(String source, String musicInfoJson, String quality) throws Exception {
+        synchronized (GATE) {
+            return resolveUrl0(source, musicInfoJson, quality);
+        }
+    }
+
+    private String resolveUrl0(String source, String musicInfoJson, String quality) throws Exception {
         Log.i(TAG, "resolve source=" + source + " quality=" + quality + " info=" + musicInfoJson);
         js.evaluate("__lx.done = null; __lx.err = null;");
         String code = "(function(){ var h = __lx.handlers['request'];\n"
@@ -167,7 +180,11 @@ public class LxEngine implements LxBridge {
                 + " else { __lx.done = p; }\n"
                 + "})();";
         js.evaluate(code);
-        for (int i = 0; i < 400; i++) {
+        for (int i = 0; i < 500; i++) {
+            try {
+                js.evaluate("__lx.runDue()");
+            } catch (Throwable ignored) {
+            }
             drain();
             String err = str(js.evaluate("__lx.err"));
             if (err != null && err.length() > 0) {
@@ -179,7 +196,7 @@ public class LxEngine implements LxBridge {
                 Log.i(TAG, "resolve ok: " + done);
                 return done;
             }
-            Thread.sleep(50);
+            Thread.sleep(40);
         }
         Log.w(TAG, "resolve timeout");
         throw new Exception("\u97f3\u6e90\u5904\u7406\u8d85\u65f6");
