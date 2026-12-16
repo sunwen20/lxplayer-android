@@ -1,5 +1,7 @@
 package com.local.lxplayer;
 
+import android.util.Log;
+
 import app.cash.quickjs.QuickJs;
 
 import org.json.JSONObject;
@@ -10,6 +12,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -17,23 +20,53 @@ import java.util.Map;
 /** 跑洛雪音乐(lx-music) 音源脚本的桥：把 lx.* API 用 Java 实现。 */
 public class LxEngine {
 
+    private static final String TAG = "LXE";
+
+    private static LxEngine cached;
+    private static int cachedHash;
+
     private final QuickJs js;
+    private final String initedJson;
+
+    public static synchronized LxEngine obtain(String script) throws Exception {
+        int h = script.hashCode();
+        if (cached != null && cachedHash == h) {
+            return cached;
+        }
+        LxEngine e = new LxEngine(script);
+        cached = e;
+        cachedHash = h;
+        return e;
+    }
 
     public LxEngine(String script) throws Exception {
         js = QuickJs.create();
         js.set("__bridge", LxEngine.class, this);
         js.evaluate(PRELUDE);
         js.evaluate(script);
+        drain();
+        initedJson = str(js.evaluate("__lx.inited"));
+        Log.i(TAG, "script loaded, inited=" + initedJson);
+    }
+
+    public String initedInfo() {
+        return initedJson;
     }
 
     private static final String PRELUDE =
-            "var __lx = { handlers:{}, done:null, err:null };\n"
+            "var __lx = { handlers:{}, done:null, err:null, inited:null };\n"
+          + "var console = { log:function(){}, info:function(){}, warn:function(){}, error:function(){} };\n"
+          + "var setTimeout = function(fn, ms){ return 0; };\n"
+          + "var clearTimeout = function(id){};\n"
+          + "var setInterval = function(fn, ms){ return 0; };\n"
+          + "var clearInterval = function(id){};\n"
           + "var lx = {\n"
           + "  version: '2.0.0',\n"
           + "  env: 'desktop',\n"
           + "  EVENT_NAMES: { request:'request', inited:'inited', updateAlert:'updateAlert', error:'error' },\n"
           + "  on: function(n, f){ __lx.handlers[n] = f; },\n"
-          + "  send: function(n, d){ if (__lx.handlers[n]) return __lx.handlers[n](d); },\n"
+          + "  send: function(n, d){ try { if (n === 'inited') __lx.inited = JSON.stringify(d); } catch(e){};\n"
+          + "    if (__lx.handlers[n]) return __lx.handlers[n](d); },\n"
           + "  request: function(url, opt, cb){ opt = opt || {};\n"
           + "    try { var r = __bridge.httpSync(JSON.stringify({ url: url, options: opt })); cb(null, JSON.parse(r)); }\n"
           + "    catch (e) { cb(String((e && e.message) || e), null); } },\n"
@@ -47,6 +80,7 @@ public class LxEngine {
           + "};\n";
 
     public String resolveUrl(String source, String musicInfoJson, String quality) throws Exception {
+        Log.i(TAG, "resolve source=" + source + " quality=" + quality + " info=" + musicInfoJson);
         js.evaluate("__lx.done = null; __lx.err = null;");
         String code = "(function(){ var h = __lx.handlers['request'];\n"
                 + " if (!h) throw new Error('\u97f3\u6e90\u6ca1\u6709\u6ce8\u518c request\u4e8b\u4ef6');\n"
@@ -56,18 +90,21 @@ public class LxEngine {
                 + " else { __lx.done = p; }\n"
                 + "})();";
         js.evaluate(code);
-        for (int i = 0; i < 300; i++) {
+        for (int i = 0; i < 400; i++) {
             drain();
             String err = str(js.evaluate("__lx.err"));
             if (err != null && err.length() > 0) {
+                Log.w(TAG, "resolve error: " + err);
                 throw new Exception(err);
             }
             String done = str(js.evaluate("__lx.done"));
             if (done != null && done.length() > 0) {
+                Log.i(TAG, "resolve ok: " + done);
                 return done;
             }
             Thread.sleep(50);
         }
+        Log.w(TAG, "resolve timeout");
         throw new Exception("\u97f3\u6e90\u5904\u7406\u8d85\u65f6");
     }
 
@@ -101,8 +138,6 @@ public class LxEngine {
         }
     }
 
-    // ---- 供 JS 调用 ----
-
     public String httpSync(String json) throws Exception {
         JSONObject req = new JSONObject(json);
         String url = req.getString("url");
@@ -116,7 +151,28 @@ public class LxEngine {
             body = opt.has("body") ? opt.optString("body") : null;
             timeout = opt.optInt("timeout", 15000);
             headers = opt.optJSONObject("headers");
+            JSONObject form = opt.optJSONObject("form");
+            if (form != null && form.length() > 0) {
+                body = encode(form);
+                if (!"POST".equalsIgnoreCase(method)) {
+                    method = "POST";
+                }
+            }
+            JSONObject formData = opt.optJSONObject("formData");
+            if (formData != null && formData.length() > 0) {
+                body = encode(formData);
+                if (!"POST".equalsIgnoreCase(method)) {
+                    method = "POST";
+                }
+            }
         }
+        if (timeout < 1000) {
+            timeout = 1000;
+        }
+        if (timeout > 20000) {
+            timeout = 20000;
+        }
+        Log.i(TAG, "http " + method + " " + url);
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod(method.toUpperCase());
         conn.setConnectTimeout(timeout);
@@ -132,6 +188,7 @@ public class LxEngine {
         }
         if (body != null && body.length() > 0) {
             conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
             OutputStream os = conn.getOutputStream();
             os.write(body.getBytes("UTF-8"));
             os.close();
@@ -148,9 +205,11 @@ public class LxEngine {
             }
             bis.close();
         }
+        String text = new String(bos.toByteArray(), "UTF-8");
+        Log.i(TAG, "http " + code + " len=" + text.length());
         JSONObject resp = new JSONObject();
         resp.put("statusCode", code);
-        resp.put("body", new String(bos.toByteArray(), "UTF-8"));
+        resp.put("body", text);
         JSONObject hs = new JSONObject();
         Map<String, List<String>> hm = conn.getHeaderFields();
         for (Map.Entry<String, List<String>> e : hm.entrySet()) {
@@ -161,6 +220,20 @@ public class LxEngine {
         resp.put("headers", hs);
         conn.disconnect();
         return resp.toString();
+    }
+
+    private static String encode(JSONObject obj) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        Iterator<String> it = obj.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            if (sb.length() > 0) {
+                sb.append('&');
+            }
+            sb.append(URLEncoder.encode(k, "UTF-8")).append('=')
+              .append(URLEncoder.encode(obj.optString(k), "UTF-8"));
+        }
+        return sb.toString();
     }
 
     public String b64enc(String s) {
