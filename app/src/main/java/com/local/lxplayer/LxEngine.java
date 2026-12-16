@@ -22,16 +22,7 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /** 洛雪音源脚本运行桥：QuickJS 跑脚本，Java 实现 lx.* API。 */
-public class LxEngine implements LxEngine.Bridge {
-
-    /** QuickJS 只能绑定 interface，先把桥能力声明成接口。 */
-    public interface Bridge {
-        String httpSync(String json);
-        String md5(String s);
-        String randBytes(int n);
-        String aes(boolean enc, String dataB64, String mode, String keyB64, String ivB64);
-        String rsa(String dataB64, String key);
-    }
+public class LxEngine implements LxBridge {
 
     private static final String TAG = "LXE";
 
@@ -41,7 +32,7 @@ public class LxEngine implements LxEngine.Bridge {
     public LxEngine(String script) throws Exception {
         js = QuickJs.create();
         try {
-            js.set("__bridge", Bridge.class, this);
+            js.set("__bridge", LxBridge.class, this);
         } catch (Throwable t) {
             Log.e(TAG, "set bridge fail: " + t, t);
             throw new Exception("\u6865\u63a5\u5931\u8d25: " + t);
@@ -224,25 +215,7 @@ public class LxEngine implements LxEngine.Bridge {
         }
     }
 
-    public String httpSync(String json) {
-        try {
-            return httpSync0(json);
-        } catch (Throwable t) {
-            Log.w(TAG, "http fail: " + t);
-            try {
-                JSONObject err = new JSONObject();
-                err.put("statusCode", 0);
-                String msg = String.valueOf(t.getMessage()).replace("\"", "'");
-                err.put("body", "{\"msg\":\"" + msg + "\"}");
-                err.put("headers", new JSONObject());
-                return err.toString();
-            } catch (Exception e) {
-                return "{\"statusCode\":0,\"body\":\"\",\"headers\":{}}";
-            }
-        }
-    }
-
-    private String httpSync0(String json) throws Exception {
+    public String httpSync(String json) throws Exception {
         JSONObject req = new JSONObject(json);
         String url = req.getString("url");
         JSONObject opt = req.optJSONObject("options");
