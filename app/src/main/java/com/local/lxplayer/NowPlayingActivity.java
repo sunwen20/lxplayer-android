@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,7 +39,6 @@ public class NowPlayingActivity extends Activity {
     private TextView titleV;
     private TextView artistV;
     private TextView timeV;
-    private TextView tipV;
     private Button playBtn;
     private SeekBar progress;
     private ScrollView lyricScroll;
@@ -133,7 +133,7 @@ public class NowPlayingActivity extends Activity {
         titleV.setTypeface(Typeface.DEFAULT_BOLD);
         titleV.setGravity(Gravity.CENTER);
         titleV.setSingleLine(true);
-        titleV.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleV.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tLp.topMargin = dp(14);
         root.addView(titleV, tLp);
@@ -153,13 +153,6 @@ public class NowPlayingActivity extends Activity {
         lyricBox.setPadding(0, dp(30), 0, dp(30));
         lyricScroll.addView(lyricBox);
         root.addView(lyricScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        tipV = new TextView(this);
-        tipV.setTextColor(Color.rgb(90, 100, 130));
-        tipV.setTextSize(12);
-        tipV.setGravity(Gravity.CENTER);
-        tipV.setText("\u70b9\u6807\u9898\u4e0a\u65b9\u7684 \u201c\u6536\u8d77\u201d \u56de\u5230\u5217\u8868");
-        root.addView(tipV);
 
         LinearLayout timeRow = new LinearLayout(this);
         timeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -234,14 +227,18 @@ public class NowPlayingActivity extends Activity {
             titleV.setText("\u672a\u64ad\u653e");
             artistV.setText("");
             coverLetter.setText("\u266a");
+            timeV.setText("00:00 / 00:00");
             return;
         }
         String key = t.display() + "#" + t.songmid;
         if (!key.equals(trackKey)) {
             trackKey = key;
             titleV.setText(t.title);
-            artistV.setText(t.artist == null || t.artist.length() == 0
-                    ? (t.online ? \"\u5728\u7ebf\" : \"\u672c\u5730\") : t.artist);
+            String who = t.artist;
+            if (who == null || who.length() == 0) {
+                who = t.online ? "\u5728\u7ebf" : "\u672c\u5730";
+            }
+            artistV.setText(who);
             hi = -1;
             loadCover(t);
         }
@@ -301,7 +298,6 @@ public class NowPlayingActivity extends Activity {
             v.setTextSize(15);
             v.setGravity(Gravity.CENTER);
             v.setPadding(dp(6), dp(9), dp(6), dp(9));
-            v.setLineSpacing(dp(2), 1f);
             lyricBox.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             lines.add(v);
         }
@@ -365,7 +361,8 @@ public class NowPlayingActivity extends Activity {
     }
 
     private static String coverKeyFor(Track t) {
-        return t.title + "|" + t.pic + "|" + t.songmid;
+        String title = t.title == null ? "" : t.title;
+        return title + "|" + t.pic + "|" + t.songmid;
     }
 
     private static Bitmap fromUrl(String u) {
@@ -387,10 +384,10 @@ public class NowPlayingActivity extends Activity {
         }
     }
 
-    private static Bitmap fromMedia(String uri) {
+    private Bitmap fromMedia(String uriStr) {
         MediaMetadataRetriever r = new MediaMetadataRetriever();
         try {
-            r.setDataSource(uri.startsWith("content://") ? null : uri, null);
+            r.setDataSource(this, Uri.parse(uriStr));
             byte[] art = r.getEmbeddedPicture();
             if (art == null) return null;
             return BitmapFactory.decodeByteArray(art, 0, art.length);
