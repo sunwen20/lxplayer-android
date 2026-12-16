@@ -12,11 +12,14 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** 自带搜索：直接调各平台公开搜索接口（多数音源脚本只实现 musicUrl，不实现 search）。 */
 public class SearchApi {
 
     private static final String TAG = "LXSearch";
+    private static final Pattern UESC = Pattern.compile("(?i)\\\\u005cu([0-9a-f]{4})");
 
     private static String get(String url, String referer) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -42,9 +45,9 @@ public class SearchApi {
         t.online = true;
         t.source = source;
         t.songmid = mid;
-        t.title = name;
-        t.artist = singer;
-        t.album = album == null ? "" : album;
+        t.title = unesc(name);
+        t.artist = unesc(singer);
+        t.album = album == null ? "" : unesc(album);
         t.interval = "";
         return t;
     }
@@ -68,7 +71,9 @@ public class SearchApi {
             String u = "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key="
                     + URLEncoder.encode(kw, "UTF-8") + "&format=json&inCharset=utf8&outCharset=utf-8";
             JSONObject o = new JSONObject(get(u, "https://y.qq.com/"));
-            JSONArray list = o.optJSONObject("data").optJSONObject("song").optJSONArray("itemlist");
+            JSONObject data = o.optJSONObject("data");
+            JSONObject song = data == null ? null : data.optJSONObject("song");
+            JSONArray list = song == null ? null : song.optJSONArray("itemlist");
             if (list == null) return out;
             for (int i = 0; i < list.length(); i++) {
                 JSONObject s = list.getJSONObject(i);
@@ -85,14 +90,14 @@ public class SearchApi {
         try {
             String u = "http://search.kuwo.cn/r.s?all=" + URLEncoder.encode(kw, "UTF-8")
                     + "&ft=music&client=kt&pn=0&rn=20&rformat=json&encoding=utf8";
-            String body = get(u, "http://www.kuwo.cn/").replace("&nbsp;", " ");
+            String body = get(u, "http://www.kuwo.cn/");
             JSONObject o = new JSONObject(body);
             JSONArray list = o.optJSONArray("abslist");
             if (list == null) return out;
             for (int i = 0; i < list.length(); i++) {
                 JSONObject s = list.getJSONObject(i);
                 String rid = s.optString("MUSICRID", "").replace("MUSIC_", "");
-                Track t = mk("kw", rid, unesc(s.optString("SONGNAME")), unesc(s.optString("ARTIST")), "");
+                Track t = mk("kw", rid, s.optString("SONGNAME"), s.optString("ARTIST"), s.optString("ALBUM"));
                 t.pic = cover(s.optString("web_albumpic_short", ""));
                 out.add(t);
             }
@@ -151,9 +156,22 @@ public class SearchApi {
         return out;
     }
 
+    /** 处理 \\u0026 这类字面量转义、&nbsp;。 */
     private static String unesc(String s) {
         if (s == null) return "";
-        return s.replace("&nbsp;", " ").replace("&amp;", "&");
+        String t = s.replace("&nbsp;", " ").replace("&amp;", "&");
+        try {
+            Matcher m = UESC.matcher(t);
+            StringBuffer sb = new StringBuffer();
+            while (m.find()) {
+                String ch = String.valueOf((char) Integer.parseInt(m.group(1), 16));
+                m.appendReplacement(sb, Matcher.quoteReplacement(ch));
+            }
+            m.appendTail(sb);
+            t = sb.toString();
+        } catch (Exception ignored) {
+        }
+        return t;
     }
 
     /** 四平台一起搜，顺序 酷我 → QQ → 网易 → 酷狗。 */
