@@ -12,14 +12,11 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** 自带搜索：直接调各平台公开搜索接口（多数音源脚本只实现 musicUrl，不实现 search）。 */
 public class SearchApi {
 
     private static final String TAG = "LXSearch";
-    private static final Pattern UESC = Pattern.compile("(?i)\\\\u005cu([0-9a-f]{4})");
 
     private static String get(String url, String referer) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -156,22 +153,29 @@ public class SearchApi {
         return out;
     }
 
-    /** 处理 \\u0026 这类字面量转义、&nbsp;。 */
+    /** 处理反斜杠+u0026 这类字面量转义，以及 &nbsp;。 */
     private static String unesc(String s) {
         if (s == null) return "";
         String t = s.replace("&nbsp;", " ").replace("&amp;", "&");
-        try {
-            Matcher m = UESC.matcher(t);
-            StringBuffer sb = new StringBuffer();
-            while (m.find()) {
-                String ch = String.valueOf((char) Integer.parseInt(m.group(1), 16));
-                m.appendReplacement(sb, Matcher.quoteReplacement(ch));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c == '\\' && i + 5 < t.length() + 1) {
+                if (t.charAt(i + 1) == 'u' || t.charAt(i + 1) == 'U') {
+                    String hex = t.substring(i + 2, Math.min(i + 6, t.length()));
+                    if (hex.length() == 4) {
+                        try {
+                            sb.append((char) Integer.parseInt(hex, 16));
+                            i += 5;
+                            continue;
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
             }
-            m.appendTail(sb);
-            t = sb.toString();
-        } catch (Exception ignored) {
+            sb.append(c);
         }
-        return t;
+        return sb.toString();
     }
 
     /** 四平台一起搜，顺序 酷我 → QQ → 网易 → 酷狗。 */
