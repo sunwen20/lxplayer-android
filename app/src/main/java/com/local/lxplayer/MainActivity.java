@@ -59,6 +59,9 @@ public class MainActivity extends Activity {
     private static final int REQ_LIST = 13;
     private static final String PREFS = "lx";
 
+    /** 二级播放页靠它拿播放状态。 */
+    public static MainActivity inst;
+
     private final List<Track> tracks = new ArrayList<>();
     private ArrayAdapter<String> adapter;
     private TextView statusView;
@@ -94,6 +97,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        inst = this;
         setContentView(buildUi());
         String p = getSharedPreferences(PREFS, MODE_PRIVATE).getString("src", null);
         if (p != null && new File(p).exists()) {
@@ -190,7 +194,7 @@ public class MainActivity extends Activity {
         list.setAdapter(adapter);
         list.setBackgroundColor(Color.rgb(18, 20, 34));
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            public void onItemClick(AdapterView<?> p, View v, int i, long id) { play(i); }
+            public void onItemClick(AdapterView<?> p, View v, int i, long id) { playFromList(i); }
         });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -544,6 +548,15 @@ public class MainActivity extends Activity {
                 + " \u9996   \u00b7   " + now);
     }
 
+    /** 列表点击：开始播放并进入二级页。 */
+    private void playFromList(int i) {
+        play(i);
+        try {
+            startActivity(new Intent(this, NowPlayingActivity.class));
+        } catch (Exception ignored) {
+        }
+    }
+
     private void play(int i) {
         if (i < 0 || i >= tracks.size()) return;
         cur = i;
@@ -607,7 +620,6 @@ public class MainActivity extends Activity {
                 }
             });
             mp.prepareAsync();
-            loadLrc("");
         } catch (Exception e) {
             toast("\u94fe\u63a5\u65e0\u6cd5\u64ad\u653e\uff1a" + e.getMessage());
         }
@@ -615,6 +627,7 @@ public class MainActivity extends Activity {
 
     private void playOnline(final Track t) {
         toast("\u89e3\u6790\u4e2d\uff1a" + t.title);
+        loadOnlineLrc(t);
         new Thread(new Runnable() {
             public void run() {
                 try {
@@ -747,6 +760,105 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 在线歌拉歌词：酷我 / QQ / 网易。 */
+    private void loadOnlineLrc(final Track t) {
+        lrcTs.clear();
+        lrcTx.clear();
+        lrcCur = -2;
+        if (lyricView != null) lyricView.setText("");
+        final List<Long> ts = new ArrayList<>();
+        final List<String> tx = new ArrayList<>();
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    if ("kw".equals(t.source)) {
+                        String body = httpGetText("https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId="
+                                + t.songmid + "&httpsStatus=1", "https://m.kuwo.cn/");
+                        JSONObject d = new JSONObject(body).optJSONObject("data");
+                        JSONArray l = d == null ? null : d.optJSONArray("lrclist");
+                        if (l != null) {
+                            for (int i = 0; i < l.length(); i++) {
+                                JSONObject s = l.getJSONObject(i);
+                                double sec = s.optDouble("time", -1);
+                                if (sec < 0) continue;
+                                ts.add((long) (sec * 1000));
+                                tx.add(s.optString("lineLyric", ""));
+                            }
+                        }
+                    } else if ("tx".equals(t.source)) {
+                        String body = httpGetText("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid="
+                                + t.songmid + "&format=json&nobase64=1&g_tk=5381", "https://y.qq.com/");
+                        parseLrcText(new JSONObject(body).optString("lyric", ""), ts, tx);
+                    } else if ("wy".equals(t.source)) {
+                        String body = httpGetText("https://music.163.com/api/song/lyric?id="
+                                + t.songmid + "&lv=1&kv=1&tv=-1", "https://music.163.com/");
+                        JSONObject l = new JSONObject(body).optJSONObject("lrc");
+                        parseLrcText(l == null ? "" : l.optString("lyric", ""), ts, tx);
+                    }
+                } catch (Exception ignored) {
+                }
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (cur < 0 || cur >= tracks.size() || tracks.get(cur) != t) return;
+                        lrcTs.clear();
+                        lrcTs.addAll(ts);
+                        lrcTx.clear();
+                        lrcTx.addAll(tx);
+                        lrcCur = -2;
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void parseLrcText(String text, List<Long> ts, List<String> tx) {
+        if (text == null) return;
+        String[] rows = text.split("\n");
+        for (String row : rows) {
+            String line = row.trim();
+            int p = 0;
+            List<Long> times = new ArrayList<>();
+            while (p < line.length() && line.charAt(p) == '[') {
+                int z = line.indexOf(']', p);
+                if (z < 0) break;
+                String tag = line.substring(p + 1, z);
+                String[] parts = tag.split(":");
+                if (parts.length >= 2) {
+                    try {
+                        long mm = Long.parseLong(parts[0].trim());
+                        long ss = (long) (Double.parseDouble(parts[1].trim()) * 1000);
+                        times.add(mm * 60000L + ss);
+                    } catch (Exception ignored) {
+                    }
+                }
+                p = z + 1;
+            }
+            if (times.isEmpty()) continue;
+            String body = line.substring(p).trim();
+            for (Long tm : times) {
+                ts.add(tm);
+                tx.add(body);
+            }
+        }
+    }
+
+    private String httpGetText(String u, String referer) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) LXPlayer");
+        if (referer != null) c.setRequestProperty("Referer", referer);
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(10000);
+        c.setInstanceFollowRedirects(true);
+        InputStream in = c.getInputStream();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) > 0) bos.write(b, 0, n);
+        in.close();
+        c.disconnect();
+        return new String(bos.toByteArray(), "UTF-8");
+    }
+
     private void updateLyric() {
         if (mp == null || lrcTs.isEmpty() || lyricView == null) return;
         try {
@@ -766,6 +878,62 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {
         }
+    }
+
+    // ==== 供二级播放页调用 ====
+    public Track nowTrack() {
+        return cur >= 0 && cur < tracks.size() ? tracks.get(cur) : null;
+    }
+
+    public boolean isPlayingNow() {
+        try {
+            return mp != null && mp.isPlaying();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public int posNow() {
+        try {
+            return mp == null ? 0 : mp.getCurrentPosition();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public int durNow() {
+        try {
+            return mp == null ? 0 : mp.getDuration();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public void uiToggle() {
+        toggle();
+    }
+
+    public void uiNext() {
+        next();
+    }
+
+    public void uiPrev() {
+        prev();
+    }
+
+    public void uiSeek(int ms) {
+        try {
+            if (mp != null) mp.seekTo(ms);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public List<Long> lrcTimes() {
+        return lrcTs;
+    }
+
+    public List<String> lrcLines() {
+        return lrcTx;
     }
 
     private void download() {
@@ -929,6 +1097,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(ticker);
         stopPlayer();
         if (engine != null) engine.close();
+        if (inst == this) inst = null;
         super.onDestroy();
     }
 }
