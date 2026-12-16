@@ -844,7 +844,7 @@ public class MainActivity extends Activity {
 
     private String httpGetText(String u, String referer) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) LXPlayer");
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; OPD2409) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
         if (referer != null) c.setRequestProperty("Referer", referer);
         c.setConnectTimeout(8000);
         c.setReadTimeout(10000);
