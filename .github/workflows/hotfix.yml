@@ -1,0 +1,66 @@
+name: hotfix
+
+on:
+  push:
+    paths:
+      - '.github/workflows/hotfix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch lyric UA
+        run: |
+          sed -i 's|Mozilla/5.0 (Linux; Android 13) LXPlayer|Mozilla/5.0 (Linux; Android 13; OPD2409) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36|' app/src/main/java/com/local/lxplayer/MainActivity.java
+          grep -c 'OPD2409' app/src/main/java/com/local/lxplayer/MainActivity.java
+          git config user.email "ci@local"
+          git config user.name "ci"
+          git commit -am "fix: lyric request uses browser UA [skip ci]" || true
+          git push || true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Gradle
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle-8.7-bin.zip
+          echo "$PWD/gradle-8.7/bin" >> $GITHUB_PATH
+
+      - name: Install SDK bits
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+
+      - name: Make icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tools/make_icon.py
+
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Collect
+        run: |
+          mkdir -p out2
+          cp app/build/outputs/apk/debug/*.apk out2/LXPlayer.apk
+          ls -lh out2
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: build-${{ github.run_number }}
+          files: out2/*.apk
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
