@@ -2,7 +2,9 @@ package com.local.lxplayer;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -23,6 +25,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
@@ -129,6 +132,14 @@ public class MainActivity extends Activity {
         statusView.setPadding(0, dp(3), 0, dp(6));
         root.addView(statusView);
 
+        LinearLayout rowS = row();
+        Button sb = btn("\ud83d\udd0d  \u641c\u7d22\u5728\u7ebf\u6b4c\u66f2", new View.OnClickListener() {
+            public void onClick(View v) { showSearch(); }
+        });
+        sb.setTextSize(15);
+        rowS.addView(sb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+        root.addView(rowS);
+
         LinearLayout row1 = row();
         row1.addView(btn("\u626b\u63cf\u672c\u5730", new View.OnClickListener() {
             public void onClick(View v) { scanLocal(); }
@@ -233,6 +244,54 @@ public class MainActivity extends Activity {
         return (int) (x * getResources().getDisplayMetrics().density);
     }
 
+    private void showSearch() {
+        final EditText et = new EditText(this);
+        et.setHint("\u6b4c\u540d \u6216 \u6b4c\u624b\uff0c\u4f8b\uff1a\u6674\u5929 \u5468\u6770\u4f26");
+        et.setSingleLine(true);
+        et.setTextColor(Color.rgb(230, 235, 255));
+        et.setHintTextColor(Color.rgb(120, 130, 155));
+        et.setText(getSharedPreferences(PREFS, MODE_PRIVATE).getString("kw", ""));
+        new AlertDialog.Builder(this)
+                .setTitle("\u5728\u7ebf\u641c\u7d22\uff08\u9177\u6211 / QQ / \u7f51\u6613 / \u9177\u72d7\uff09")
+                .setView(et)
+                .setPositiveButton("\u641c\u7d22", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        doSearch(et.getText().toString().trim());
+                    }
+                })
+                .setNegativeButton("\u53d6\u6d88", null)
+                .show();
+    }
+
+    private void doSearch(final String kw) {
+        if (kw.length() == 0) {
+            toast("\u5148\u8f93\u5165\u5173\u952e\u8bcd");
+            return;
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("kw", kw).apply();
+        toast("\u641c\u7d22\u4e2d\uff1a" + kw);
+        new Thread(new Runnable() {
+            public void run() {
+                final List<Track> r = SearchApi.searchAll(kw);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (r == null || r.isEmpty()) {
+                            toast("\u6ca1\u641c\u5230\uff0c\u6362\u4e2a\u5173\u952e\u8bcd\u6216\u68c0\u67e5\u7f51\u7edc");
+                            return;
+                        }
+                        stopPlayer();
+                        cur = -1;
+                        tracks.clear();
+                        tracks.addAll(r);
+                        refresh();
+                        updateStatus();
+                        toast("\u641c\u5230 " + r.size() + " \u9996\uff0c\u70b9\u4e00\u9996\u64ad\u653e");
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void showEq() {
         final Dialog d = new Dialog(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
         LinearLayout root = new LinearLayout(this);
@@ -286,10 +345,10 @@ public class MainActivity extends Activity {
             f.setWidth(dp(95));
             r.addView(f);
 
-            SeekBar sb = new SeekBar(this);
-            sb.setMax(240);
-            sb.setProgress((int) (120 + gains[i] * 10));
-            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            SeekBar sbar = new SeekBar(this);
+            sbar.setMax(240);
+            sbar.setProgress((int) (120 + gains[i] * 10));
+            sbar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 public void onProgressChanged(SeekBar s, int pr, boolean fromUser) {
                     gains[idx] = (pr - 120) / 10f;
                     if (dlgVals[idx] != null) dlgVals[idx].setText(fmt(gains[idx]));
@@ -300,8 +359,8 @@ public class MainActivity extends Activity {
                 public void onStartTrackingTouch(SeekBar s) { }
                 public void onStopTrackingTouch(SeekBar s) { }
             });
-            dlgBars[i] = sb;
-            r.addView(sb, new LinearLayout.LayoutParams(0, dp(66), 1f));
+            dlgBars[i] = sbar;
+            r.addView(sbar, new LinearLayout.LayoutParams(0, dp(66), 1f));
 
             TextView v2 = new TextView(this);
             v2.setText(fmt(gains[i]));
@@ -471,7 +530,8 @@ public class MainActivity extends Activity {
     private void refresh() {
         List<String> s = new ArrayList<>();
         for (Track t : tracks) {
-            s.add((t.online ? "[\u97f3\u6e90] " : "[\u672c\u5730] ") + t.display());
+            String tag = t.online ? "[" + (t.source == null || t.source.length() == 0 ? "\u5728\u7ebf" : t.source) + "] " : "[\u672c\u5730] ";
+            s.add(tag + t.display());
         }
         adapter.clear();
         adapter.addAll(s);
