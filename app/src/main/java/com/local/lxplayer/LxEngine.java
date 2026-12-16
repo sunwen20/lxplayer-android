@@ -13,31 +13,24 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.spec.X509EncodedKeySpec;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/** 跑洛雪音乐(lx-music) 音源脚本的桥：把 lx.* API 用 Java 实现。 */
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/** 洛雪音源脚本运行桥：QuickJS 跑脚本，Java 实现 lx.* API。1.4：垫片 + utils.crypto */
 public class LxEngine {
 
     private static final String TAG = "LXE";
 
-    private static LxEngine cached;
-    private static int cachedHash;
-
     private final QuickJs js;
     private final String initedJson;
-
-    public static synchronized LxEngine obtain(String script) throws Exception {
-        int h = script.hashCode();
-        if (cached != null && cachedHash == h) {
-            return cached;
-        }
-        LxEngine e = new LxEngine(script);
-        cached = e;
-        cachedHash = h;
-        return e;
-    }
 
     public LxEngine(String script) throws Exception {
         js = QuickJs.create();
@@ -53,37 +46,104 @@ public class LxEngine {
         return initedJson;
     }
 
-    private static final String PRELUDE =
-            "var __lx = { handlers:{}, done:null, err:null, inited:null };\n"
-          + "var console = { log:function(){}, info:function(){}, warn:function(){}, error:function(){} };\n"
-          + "var setTimeout = function(fn, ms){ return 0; };\n"
-          + "var clearTimeout = function(id){};\n"
-          + "var setInterval = function(fn, ms){ return 0; };\n"
-          + "var clearInterval = function(id){};\n"
-          + "var lx = {\n"
-          + "  version: '2.0.0',\n"
-          + "  env: 'desktop',\n"
-          + "  EVENT_NAMES: { request:'request', inited:'inited', updateAlert:'updateAlert', error:'error' },\n"
-          + "  on: function(n, f){ __lx.handlers[n] = f; },\n"
-          + "  send: function(n, d){ try { if (n === 'inited') __lx.inited = JSON.stringify(d); } catch(e){};\n"
-          + "    if (__lx.handlers[n]) return __lx.handlers[n](d); },\n"
-          + "  request: function(url, opt, cb){ opt = opt || {};\n"
-          + "    try { var r = __bridge.httpSync(JSON.stringify({ url: url, options: opt })); cb(null, JSON.parse(r)); }\n"
-          + "    catch (e) { cb(String((e && e.message) || e), null); } },\n"
-          + "  utils: {\n"
-          + "    buffer: { from: function(v, enc){ return String(v); }, bufToString: function(b, enc){ return String(b); } },\n"
-          + "    str2b64: function(s){ return __bridge.b64enc(String(s)); },\n"
-          + "    b64Decode: function(s){ return __bridge.b64dec(String(s)); },\n"
-          + "    md5: function(s){ return __bridge.md5(String(s)); }\n"
-          + "  },\n"
-          + "  currentScriptInfo: { name:'custom', description:'', version:'1.0', author:'', homepage:'', rawScript:'' }\n"
-          + "};\n";
+    private static final String PRELUDE = String.join("\n",
+            "var __lx = { handlers:{}, done:null, err:null, inited:null };",
+            "var console = { log:function(){}, info:function(){}, warn:function(){}, error:function(){}, debug:function(){}, group:function(){}, groupEnd:function(){}, table:function(){}, time:function(){}, timeEnd:function(){} };",
+            "var setTimeout = function(fn, ms){ return 0; };",
+            "var clearTimeout = function(id){};",
+            "var setInterval = function(fn, ms){ return 0; };",
+            "var clearInterval = function(id){};",
+            "var __B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';",
+            "function __toU8(d){",
+            "  if (d instanceof Uint8Array) return d;",
+            "  if (d instanceof ArrayBuffer) return new Uint8Array(d);",
+            "  if (d && d.buffer instanceof ArrayBuffer) return new Uint8Array(d.buffer, d.byteOffset||0, d.byteLength);",
+            "  if (typeof d === 'string') {",
+            "    var a = [], i, c;",
+            "    for (i = 0; i < d.length; i++) {",
+            "      c = d.charCodeAt(i);",
+            "      if (c < 128) { a.push(c); }",
+            "      else if (c < 2048) { a.push(192|(c>>6), 128|(c&63)); }",
+            "      else { a.push(224|(c>>12), 128|((c>>6)&63), 128|(c&63)); }",
+            "    }",
+            "    return new Uint8Array(a);",
+            "  }",
+            "  return new Uint8Array(0);",
+            "}",
+            "function __u8s(u){",
+            "  var s = '', i, c;",
+            "  for (i = 0; i < u.length; i++) {",
+            "    c = u[i];",
+            "    if (c < 128) { s += String.fromCharCode(c); }",
+            "    else if (c < 224) { s += String.fromCharCode(((c&31)<<6)|(u[++i]&63)); }",
+            "    else { s += String.fromCharCode(((c&15)<<12)|((u[++i]&63)<<6)|(u[++i]&63)); }",
+            "  }",
+            "  return s;",
+            "}",
+            "function __b64enc(u8){",
+            "  var s = '', i, n, left;",
+            "  for (i = 0; i + 2 < u8.length; i += 3) {",
+            "    n = (u8[i]<<16)|(u8[i+1]<<8)|u8[i+2];",
+            "    s += __B64[(n>>18)&63] + __B64[(n>>12)&63] + __B64[(n>>6)&63] + __B64[n&63];",
+            "  }",
+            "  left = u8.length - i;",
+            "  if (left === 1) { n = u8[i]<<16; s += __B64[(n>>18)&63] + __B64[(n>>12)&63] + '=='; }",
+            "  else if (left === 2) { n = (u8[i]<<16)|(u8[i+1]<<8); s += __B64[(n>>18)&63] + __B64[(n>>12)&63] + __B64[(n>>6)&63] + '='; }",
+            "  return s;",
+            "}",
+            "function __b64dec(str){",
+            "  str = String(str);",
+            "  var out = [], buf = 0, bits = 0, i, ch, v;",
+            "  for (i = 0; i < str.length; i++) {",
+            "    ch = str.charAt(i);",
+            "    if (ch === '=') break;",
+            "    v = __B64.indexOf(ch);",
+            "    if (v < 0) continue;",
+            "    buf = (buf<<6)|v;",
+            "    bits += 6;",
+            "    if (bits >= 8) { bits -= 8; out.push((buf>>bits)&255); }",
+            "  }",
+            "  return new Uint8Array(out);",
+            "}",
+            "var lx = {",
+            "  version: '2.0.0',",
+            "  env: 'desktop',",
+            "  EVENT_NAMES: { request:'request', inited:'inited', updateAlert:'updateAlert', error:'error' },",
+            "  on: function(n, f){ __lx.handlers[n] = f; },",
+            "  send: function(n, d){",
+            "    try { if (n === 'inited') __lx.inited = JSON.stringify(d); } catch(e){}",
+            "    if (__lx.handlers[n]) return __lx.handlers[n](d);",
+            "  },",
+            "  request: function(url, opt, cb){",
+            "    opt = opt || {};",
+            "    try {",
+            "      var r = __bridge.httpSync(JSON.stringify({ url: url, options: opt }));",
+            "      cb(null, JSON.parse(r));",
+            "    } catch (e) { cb(String((e && e.message) || e), null); }",
+            "  },",
+            "  utils: {",
+            "    buffer: { from: function(v){ return __toU8(v); }, bufToString: function(b){ return __u8s(__toU8(b)); } },",
+            "    str2b64: function(s){ return __b64enc(__toU8(String(s))); },",
+            "    b64Decode: function(s){ return __u8s(__b64dec(s)); },",
+            "    md5: function(s){ return __bridge.md5(String(s)); },",
+            "    crypto: {",
+            "      md5: function(s){ return __bridge.md5(typeof s === 'string' ? s : __u8s(__toU8(s))); },",
+            "      randomBytes: function(n){ return __b64dec(__bridge.randBytes(n || 16)); },",
+            "      aesEncrypt: function(data, mode, key, iv){ return __b64dec(__bridge.aes(true, __b64enc(__toU8(data)), String(mode), __b64enc(__toU8(key)), iv ? __b64enc(__toU8(iv)) : '')); },",
+            "      aesDecrypt: function(data, mode, key, iv){ return __b64dec(__bridge.aes(false, __b64enc(__toU8(data)), String(mode), __b64enc(__toU8(key)), iv ? __b64enc(__toU8(iv)) : '')); },",
+            "      rsaEncrypt: function(data, key){ return __b64dec(__bridge.rsa(__b64enc(__toU8(data)), String(key))); }",
+            "    }",
+            "  },",
+            "  currentScriptInfo: { name:'custom', description:'', version:'1.0', author:'', homepage:'', rawScript:'' }",
+            "};",
+            ""
+    );
 
     public String resolveUrl(String source, String musicInfoJson, String quality) throws Exception {
         Log.i(TAG, "resolve source=" + source + " quality=" + quality + " info=" + musicInfoJson);
         js.evaluate("__lx.done = null; __lx.err = null;");
         String code = "(function(){ var h = __lx.handlers['request'];\n"
-                + " if (!h) throw new Error('\u97f3\u6e90\u6ca1\u6709\u6ce8\u518c request\u4e8b\u4ef6');\n"
+                + " if (!h) throw new Error('\u97f3\u6e90\u6ca1\u6709\u6ce8\u518c request \u4e8b\u4ef6');\n"
                 + " var p = h({ source: " + JSONObject.quote(source) + ", action: 'musicUrl', info: { musicInfo: "
                 + musicInfoJson + ", type: " + JSONObject.quote(quality) + " } });\n"
                 + " if (p && p.then) { p.then(function(v){ __lx.done = v; }, function(e){ __lx.err = String((e && e.message) || e); }); }\n"
@@ -183,7 +243,11 @@ public class LxEngine {
             Iterator<String> it = headers.keys();
             while (it.hasNext()) {
                 String k = it.next();
-                conn.setRequestProperty(k, headers.optString(k));
+                String v = headers.optString(k);
+                if (v != null && v.startsWith("[") && v.endsWith("]")) {
+                    v = v.substring(1, v.length() - 1).replace("\"", "");
+                }
+                conn.setRequestProperty(k, v);
             }
         }
         if (body != null && body.length() > 0) {
@@ -236,16 +300,10 @@ public class LxEngine {
         return sb.toString();
     }
 
-    public String b64enc(String s) {
-        return android.util.Base64.encodeToString(s.getBytes(), android.util.Base64.NO_WRAP);
-    }
-
-    public String b64dec(String s) {
-        try {
-            return new String(android.util.Base64.decode(s, android.util.Base64.DEFAULT));
-        } catch (Exception e) {
-            return "";
-        }
+    public String randBytes(int n) {
+        byte[] b = new byte[n <= 0 ? 16 : n];
+        new java.security.SecureRandom().nextBytes(b);
+        return android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
     }
 
     public String md5(String s) {
@@ -258,6 +316,51 @@ public class LxEngine {
             }
             return sb.toString();
         } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public String aes(boolean enc, String dataB64, String mode, String keyB64, String ivB64) {
+        try {
+            String m = mode == null ? "aes-128-cbc" : mode.toLowerCase();
+            boolean cbc = m.indexOf("cbc") >= 0;
+            Cipher c = Cipher.getInstance(cbc ? "AES/CBC/PKCS5Padding" : "AES/ECB/PKCS5Padding");
+            byte[] key = android.util.Base64.decode(keyB64, android.util.Base64.NO_WRAP);
+            byte[] data = android.util.Base64.decode(dataB64, android.util.Base64.NO_WRAP);
+            SecretKeySpec ks = new SecretKeySpec(key, "AES");
+            if (cbc) {
+                byte[] iv = (ivB64 == null || ivB64.length() == 0)
+                        ? new byte[16]
+                        : android.util.Base64.decode(ivB64, android.util.Base64.NO_WRAP);
+                c.init(enc ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE, ks, new IvParameterSpec(iv));
+            } else {
+                c.init(enc ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE, ks);
+            }
+            return android.util.Base64.encodeToString(c.doFinal(data), android.util.Base64.NO_WRAP);
+        } catch (Exception e) {
+            Log.w(TAG, "aes fail: " + e.getMessage());
+            return "";
+        }
+    }
+
+    public String rsa(String dataB64, String key) {
+        try {
+            String k = key == null ? "" : key.trim();
+            k = k.replace("-----BEGIN PUBLIC KEY-----", "")
+                 .replace("-----END PUBLIC KEY-----", "")
+                 .replace("-----BEGIN RSA PUBLIC KEY-----", "")
+                 .replace("-----END RSA PUBLIC KEY-----", "")
+                 .replace("\n", "")
+                 .replace("\r", "")
+                 .replace(" ", "");
+            byte[] der = android.util.Base64.decode(k, android.util.Base64.DEFAULT);
+            PublicKey pk = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
+            Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");
+            c.init(Cipher.ENCRYPT_MODE, pk);
+            byte[] out = c.doFinal(android.util.Base64.decode(dataB64, android.util.Base64.NO_WRAP));
+            return android.util.Base64.encodeToString(out, android.util.Base64.NO_WRAP);
+        } catch (Exception e) {
+            Log.w(TAG, "rsa fail: " + e.getMessage());
             return "";
         }
     }
