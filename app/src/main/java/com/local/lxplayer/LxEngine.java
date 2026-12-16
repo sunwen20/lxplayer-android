@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -21,18 +22,26 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** 洛雪音源脚本运行桥：QuickJS 跑脚本，Java 实现 lx.* API。 */
+/** 洛雪音源脚本运行桥：QuickJS 跑脚本，Java 实现 lx.* API；kw 走直连快路。 */
 public class LxEngine implements LxBridge {
 
     private static final String TAG = "LXE";
 
-    /** 同一时刻只允许一个脚本实例在工作，QuickJS 不能并发使用。 */
     private static final Object GATE = new Object();
 
-    private final QuickJs js;
+    /** kw 直链缓存，key = songmid|quality。 */
+    private static final Map<String, String> DIRECT = new HashMap<String, String>();
+
+    private final String script;
+    private QuickJs js;
     private String initedJson = "";
 
     public LxEngine(String script) throws Exception {
+        this.script = script;
+        start();
+    }
+
+    private void start() throws Exception {
         js = QuickJs.create();
         try {
             js.set("__bridge", LxBridge.class, this);
@@ -42,12 +51,7 @@ public class LxEngine implements LxBridge {
         }
         try {
             js.evaluate(PRELUDE);
-        } catch (Throwable t) {
-            Log.e(TAG, "prelude fail: " + t, t);
-            throw new Exception("prelude: " + t.getMessage());
-        }
-        try {
-            js.evaluate(script);
+            js.evaluate(this.script);
         } catch (Throwable t) {
             Log.e(TAG, "script fail: " + t, t);
             throw new Exception("script: " + t.getMessage());
@@ -160,16 +164,97 @@ public class LxEngine implements LxBridge {
             "  },",
             "  currentScriptInfo: { name:'custom', description:'', version:'1.0', author:'', homepage:'', rawScript:'' }",
             "};",
-            ""
-    );
+            "");
 
     public String resolveUrl(String source, String musicInfoJson, String quality) throws Exception {
+        String direct = tryDirect(source, musicInfoJson, quality);
+        if (direct != null) {
+            Log.i(TAG, "direct ok: " + direct);
+            return direct;
+        }
         synchronized (GATE) {
-            return resolveUrl0(source, musicInfoJson, quality);
+            try {
+                return resolveUrl0(source, musicInfoJson, quality);
+            } catch (Throwable t) {
+                Log.w(TAG, "js resolve fail: " + t);
+                if (js != null) {
+                    try {
+                        js.close();
+                    } catch (Throwable ignored) {
+                    }
+                    js = null;
+                }
+                throw new Exception("\u89e3\u6790\u5931\u8d25: " + t.getMessage());
+            }
+        }
+    }
+
+    private static String levelOf(String quality) {
+        String q = quality == null ? "" : quality.toLowerCase();
+        if (q.indexOf("flac") >= 0 || q.indexOf("loss") >= 0) {
+            return "lossless";
+        }
+        if (q.indexOf("128") >= 0 || q.indexOf("standard") >= 0) {
+            return "standard";
+        }
+        return "exhigh";
+    }
+
+    private static String tryDirect(String source, String musicInfoJson, String quality) {
+        if (!"kw".equalsIgnoreCase(source) || musicInfoJson == null) {
+            return null;
+        }
+        String mid = null;
+        try {
+            JSONObject info = new JSONObject(musicInfoJson);
+            mid = info.optString("songmid", "");
+            if (mid.length() == 0) {
+                mid = info.optString("hash", "");
+            }
+        } catch (Exception ignored) {
+        }
+        if (mid == null || mid.length() == 0) {
+            return null;
+        }
+        String lv = levelOf(quality);
+        String key = mid + "|" + lv;
+        String cached = DIRECT.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        String u = "https://mcp.nianxinxz.com/share/ceshi/kw.php?id=" + mid + "&level=" + lv + "&type=mp3";
+        if (probe(u)) {
+            DIRECT.put(key, u);
+            return u;
+        }
+        return null;
+    }
+
+    private static boolean probe(String u) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(u).openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("Range", "bytes=0-1");
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) LXPlayer");
+            int code = c.getResponseCode();
+            return code == 200 || code == 206;
+        } catch (Exception e) {
+            Log.w(TAG, "probe fail: " + e.getMessage());
+            return false;
+        } finally {
+            if (c != null) {
+                c.disconnect();
+            }
         }
     }
 
     private String resolveUrl0(String source, String musicInfoJson, String quality) throws Exception {
+        if (js == null) {
+            start();
+        }
         Log.i(TAG, "resolve source=" + source + " quality=" + quality + " info=" + musicInfoJson);
         js.evaluate("__lx.done = null; __lx.err = null;");
         String code = "(function(){ var h = __lx.handlers['request'];\n"
@@ -194,12 +279,34 @@ public class LxEngine implements LxBridge {
             String done = str(js.evaluate("__lx.done"));
             if (done != null && done.length() > 0) {
                 Log.i(TAG, "resolve ok: " + done);
-                return done;
+                return urlOf(done);
             }
             Thread.sleep(40);
         }
         Log.w(TAG, "resolve timeout");
         throw new Exception("\u97f3\u6e90\u5904\u7406\u8d85\u65f6");
+    }
+
+    /** 脚本可能返回纯 URL 或 {url:"..."} 对象，这里统一抽出 URL。 */
+    private static String urlOf(String done) {
+        String s = done.trim();
+        if (s.startsWith("{")) {
+            try {
+                JSONObject o = new JSONObject(s);
+                String u = o.optString("url", "");
+                if (u.length() == 0) {
+                    u = o.optString("data", "");
+                }
+                if (u.length() > 0) {
+                    return u;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (s.startsWith("\"") && s.endsWith("\"") && s.length() > 1) {
+            return s.substring(1, s.length() - 1);
+        }
+        return s;
     }
 
     private static String str(Object o) {
@@ -227,9 +334,12 @@ public class LxEngine implements LxBridge {
 
     public void close() {
         try {
-            js.close();
+            if (js != null) {
+                js.close();
+            }
         } catch (Exception ignored) {
         }
+        js = null;
     }
 
     public String httpSync(String json) throws Exception {
