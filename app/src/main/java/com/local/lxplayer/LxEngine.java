@@ -21,7 +21,7 @@ public class LxEngine {
 
     public LxEngine(String script) throws Exception {
         js = QuickJs.create();
-        js.set("__bridge", this);
+        js.set("__bridge", LxEngine.class, this);
         js.evaluate(PRELUDE);
         js.evaluate(script);
     }
