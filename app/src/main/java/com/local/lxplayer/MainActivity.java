@@ -3,7 +3,6 @@ package com.local.lxplayer;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -44,6 +43,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 public class MainActivity extends Activity {
@@ -98,6 +99,9 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_PERM);
         }
         ui.post(ticker);
+        ui.postDelayed(new Runnable() {
+            public void run() { autoInbox(); }
+        }, 800);
     }
 
     private View buildUi() {
@@ -127,6 +131,9 @@ public class MainActivity extends Activity {
         }));
         row1.addView(btn("\u5bfc\u5165\u6b4c\u5355", new View.OnClickListener() {
             public void onClick(View v) { pickFile(REQ_LIST); }
+        }));
+        row1.addView(btn("\u6536\u4ef6\u7bb1\u5bfc\u5165", new View.OnClickListener() {
+            public void onClick(View v) { autoInbox(); }
         }));
         root.addView(row1);
 
@@ -248,6 +255,61 @@ public class MainActivity extends Activity {
 
     private int dp(int x) {
         return (int) (x * getResources().getDisplayMetrics().density);
+    }
+
+    private void autoInbox() {
+        try {
+            File dir = new File(getExternalFilesDir(null), "inbox");
+            if (!dir.exists()) {
+                dir.mkdirs();
+                toast("\u6536\u4ef6\u7bb1\uff1a" + dir.getAbsolutePath());
+                return;
+            }
+            File[] fs = dir.listFiles();
+            if (fs == null || fs.length == 0) {
+                toast("\u6536\u4ef6\u7bb1\u662f\u7a7a\u7684\uff1a" + dir.getAbsolutePath());
+                return;
+            }
+            Arrays.sort(fs, new Comparator<File>() {
+                public int compare(File a, File b) {
+                    return Long.compare(b.lastModified(), a.lastModified());
+                }
+            });
+            int got = 0;
+            int pl = 0;
+            for (File f : fs) {
+                String n = f.getName().toLowerCase();
+                if (n.endsWith(".js")) {
+                    File dst = new File(new File(getFilesDir(), "sources"), f.getName());
+                    dst.getParentFile().mkdirs();
+                    copy(f, dst);
+                    if (engine != null) {
+                        engine.close();
+                        engine = null;
+                    }
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("src", dst.getAbsolutePath()).apply();
+                    engineName = f.getName();
+                    got++;
+                } else if (n.endsWith(".json")) {
+                    pl += importPlaylistText(readFile(f));
+                }
+            }
+            refresh();
+            updateStatus();
+            toast("\u6536\u4ef6\u7bb1\uff1a\u97f3\u6e90 " + got + " \u4e2a\uff0c\u6b4c\u66f2 " + pl + " \u9996");
+        } catch (Exception e) {
+            toast("\u6536\u4ef6\u7bb1\u5bfc\u5165\u5931\u8d25\uff1a" + e.getMessage());
+        }
+    }
+
+    private void copy(File src, File dst) throws Exception {
+        FileInputStream in = new FileInputStream(src);
+        FileOutputStream os = new FileOutputStream(dst);
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) > 0) os.write(b, 0, n);
+        os.close();
+        in.close();
     }
 
     private void applyPreset(float[] pr) {
@@ -623,8 +685,18 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (res != RESULT_OK || data == null || data.getData() == null) return;
-        if (req == REQ_SRC) importSource(data.getData());
-        else if (req == REQ_LIST) importPlaylist(data.getData());
+        if (req == REQ_SRC) {
+            importSource(data.getData());
+        } else if (req == REQ_LIST) {
+            try {
+                int n = importPlaylistText(readStream(data.getData()));
+                refresh();
+                updateStatus();
+                toast("\u5bfc\u5165 " + n + " \u9996");
+            } catch (Exception e) {
+                toast("\u6b4c\u5355\u89e3\u6790\u5931\u8d25\uff1a" + e.getMessage());
+            }
+        }
     }
 
     private void importSource(Uri uri) {
@@ -653,42 +725,33 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void importPlaylist(Uri uri) {
-        try {
-            String txt = readStream(uri);
-            JSONArray arr = null;
-            if (txt.trim().startsWith("[")) {
-                arr = new JSONArray(txt);
-            } else {
-                JSONObject o = new JSONObject(txt);
-                JSONObject d = o.optJSONObject("data");
-                if (d != null && d.optJSONArray("tracks") != null) arr = d.getJSONArray("tracks");
-                else if (o.optJSONArray("tracks") != null) arr = o.getJSONArray("tracks");
-            }
-            if (arr == null) {
-                toast("\u6ca1\u627e\u5230\u6b4c\u66f2\u5217\u8868\uff08\u9700\u6d1b\u96ea\u5bfc\u51fa\u7684\u6b4c\u5355 JSON\uff09");
-                return;
-            }
-            int add = 0;
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject s = arr.getJSONObject(i);
-                Track t = new Track();
-                t.title = s.optString("name", "\u672a\u77e5");
-                t.artist = s.optString("singer", "");
-                t.album = s.optString("albumName", "");
-                t.interval = s.optString("interval", "");
-                t.source = s.optString("source", "");
-                t.songmid = s.optString("songmid", s.optString("songId", ""));
-                t.online = true;
-                tracks.add(t);
-                add++;
-            }
-            refresh();
-            updateStatus();
-            toast("\u5bfc\u5165 " + add + " \u9996");
-        } catch (Exception e) {
-            toast("\u6b4c\u5355\u89e3\u6790\u5931\u8d25\uff1a" + e.getMessage());
+    private int importPlaylistText(String txt) throws Exception {
+        JSONArray arr = null;
+        String t = txt.trim();
+        if (t.startsWith("[")) {
+            arr = new JSONArray(t);
+        } else {
+            JSONObject o = new JSONObject(t);
+            JSONObject d = o.optJSONObject("data");
+            if (d != null && d.optJSONArray("tracks") != null) arr = d.getJSONArray("tracks");
+            else if (o.optJSONArray("tracks") != null) arr = o.getJSONArray("tracks");
         }
+        if (arr == null) throw new Exception("\u6ca1\u627e\u5230 tracks \u6570\u7ec4");
+        int add = 0;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject s = arr.getJSONObject(i);
+            Track t2 = new Track();
+            t2.title = s.optString("name", "\u672a\u77e5");
+            t2.artist = s.optString("singer", "");
+            t2.album = s.optString("albumName", "");
+            t2.interval = s.optString("interval", "");
+            t2.source = s.optString("source", "");
+            t2.songmid = s.optString("songmid", s.optString("songId", ""));
+            t2.online = true;
+            tracks.add(t2);
+            add++;
+        }
+        return add;
     }
 
     private String readStream(Uri uri) throws Exception {
