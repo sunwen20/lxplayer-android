@@ -9,6 +9,7 @@ public class Track {
     public String songmid = "";
     public String path = "";
     public String lrcPath = "";
+    public String pic = "";
     public boolean online = false;
 
     public String display() {
