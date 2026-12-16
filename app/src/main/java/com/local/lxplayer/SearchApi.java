@@ -49,6 +49,19 @@ public class SearchApi {
         return t;
     }
 
+    /** 酷我返回的是 120/s4s51/16/xxx.jpg 这种短路径，换成 500 大图。 */
+    private static String cover(String shortPath) {
+        if (shortPath == null) return "";
+        String p = shortPath.replace("&nbsp;", "").trim();
+        if (p.length() == 0) return "";
+        int i = p.indexOf('/');
+        if (i > 0 && p.substring(0, i).matches("[0-9]+")) {
+            p = "500/" + p.substring(i + 1);
+        }
+        if (p.startsWith("http")) return p;
+        return "https://img1.kuwo.cn/star/albumcover/" + p;
+    }
+
     public static List<Track> qq(String kw) {
         List<Track> out = new ArrayList<>();
         try {
@@ -79,7 +92,9 @@ public class SearchApi {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject s = list.getJSONObject(i);
                 String rid = s.optString("MUSICRID", "").replace("MUSIC_", "");
-                out.add(mk("kw", rid, unesc(s.optString("SONGNAME")), unesc(s.optString("ARTIST")), ""));
+                Track t = mk("kw", rid, unesc(s.optString("SONGNAME")), unesc(s.optString("ARTIST")), "");
+                t.pic = cover(s.optString("web_albumpic_short", ""));
+                out.add(t);
             }
         } catch (Exception e) {
             Log.w(TAG, "kw: " + e.getMessage());
@@ -107,7 +122,9 @@ public class SearchApi {
                     }
                 }
                 JSONObject al = s.optJSONObject("album");
-                out.add(mk("wy", s.optString("id"), s.optString("name"), ar.toString(), al == null ? "" : al.optString("name")));
+                Track t = mk("wy", s.optString("id"), s.optString("name"), ar.toString(), al == null ? "" : al.optString("name"));
+                if (al != null) t.pic = al.optString("picUrl", "");
+                out.add(t);
             }
         } catch (Exception e) {
             Log.w(TAG, "wy: " + e.getMessage());
