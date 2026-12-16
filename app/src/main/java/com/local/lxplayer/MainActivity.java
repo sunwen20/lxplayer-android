@@ -760,7 +760,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 在线歌拉歌词：酷我 / QQ / 网易。 */
+    /** 在线歌拉歌词：酷我（多次重试，接口常返回空）/ QQ / 网易。 */
     private void loadOnlineLrc(final Track t) {
         lrcTs.clear();
         lrcTx.clear();
@@ -772,10 +772,18 @@ public class MainActivity extends Activity {
             public void run() {
                 try {
                     if ("kw".equals(t.source)) {
-                        String body = httpGetText("https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId="
-                                + t.songmid + "&httpsStatus=1", "https://m.kuwo.cn/");
-                        JSONObject d = new JSONObject(body).optJSONObject("data");
-                        JSONArray l = d == null ? null : d.optJSONArray("lrclist");
+                        JSONArray l = null;
+                        for (int k = 0; k < 8 && l == null; k++) {
+                            try {
+                                String body = httpGetText("https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId="
+                                        + t.songmid + "&httpsStatus=1", "https://m.kuwo.cn/");
+                                JSONObject d = new JSONObject(body).optJSONObject("data");
+                                JSONArray r = d == null ? null : d.optJSONArray("lrclist");
+                                if (r != null && r.length() > 0) l = r;
+                            } catch (Exception ignored) {
+                            }
+                            if (l == null) Thread.sleep(250);
+                        }
                         if (l != null) {
                             for (int i = 0; i < l.length(); i++) {
                                 JSONObject s = l.getJSONObject(i);
@@ -792,8 +800,8 @@ public class MainActivity extends Activity {
                     } else if ("wy".equals(t.source)) {
                         String body = httpGetText("https://music.163.com/api/song/lyric?id="
                                 + t.songmid + "&lv=1&kv=1&tv=-1", "https://music.163.com/");
-                        JSONObject l = new JSONObject(body).optJSONObject("lrc");
-                        parseLrcText(l == null ? "" : l.optString("lyric", ""), ts, tx);
+                        JSONObject l2 = new JSONObject(body).optJSONObject("lrc");
+                        parseLrcText(l2 == null ? "" : l2.optString("lyric", ""), ts, tx);
                     }
                 } catch (Exception ignored) {
                 }
