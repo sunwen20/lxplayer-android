@@ -2,10 +2,12 @@ package com.local.lxplayer;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.media.MediaPlayer;
 import android.media.audiofx.Equalizer;
 import android.net.Uri;
@@ -21,9 +23,9 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -59,9 +61,13 @@ public class MainActivity extends Activity {
     private TextView statusView;
     private TextView lyricView;
     private Button playBtn;
-    private final SeekBar[] bars = new SeekBar[10];
+    private Button eqBtn;
+
     private final float[] gains = new float[10];
+    private final SeekBar[] dlgBars = new SeekBar[10];
+    private final TextView[] dlgVals = new TextView[10];
     private final int[] FREQS = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    private String presetName = "\u539f\u58f0";
 
     private MediaPlayer mp;
     private Equalizer eq;
@@ -108,39 +114,41 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(12, 14, 26));
-        root.setPadding(dp(10), dp(10), dp(10), dp(10));
+        root.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         TextView title = new TextView(this);
-        title.setText("\u97f3\u6e90\u64ad\u653e\u5668  \u672c\u5730+\u6d1b\u96ea\u97f3\u6e90 \u00b7 10\u6bb5EQ \u00b7 \u6b4c\u8bcd");
+        title.setText("\u97f3\u6e90\u64ad\u653e\u5668");
         title.setTextColor(Color.rgb(232, 236, 255));
-        title.setTextSize(15);
+        title.setTextSize(18);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(title);
 
         statusView = new TextView(this);
         statusView.setTextColor(Color.rgb(140, 200, 255));
         statusView.setTextSize(12);
-        statusView.setPadding(0, dp(4), 0, dp(4));
+        statusView.setPadding(0, dp(3), 0, dp(6));
         root.addView(statusView);
 
         LinearLayout row1 = row();
         row1.addView(btn("\u626b\u63cf\u672c\u5730", new View.OnClickListener() {
             public void onClick(View v) { scanLocal(); }
-        }));
-        row1.addView(btn("\u5bfc\u5165\u97f3\u6e90.js", new View.OnClickListener() {
+        }), lp1());
+        row1.addView(btn("\u5bfc\u5165\u97f3\u6e90", new View.OnClickListener() {
             public void onClick(View v) { pickFile(REQ_SRC); }
-        }));
+        }), lp1());
         row1.addView(btn("\u5bfc\u5165\u6b4c\u5355", new View.OnClickListener() {
             public void onClick(View v) { pickFile(REQ_LIST); }
-        }));
-        row1.addView(btn("\u6536\u4ef6\u7bb1\u5bfc\u5165", new View.OnClickListener() {
+        }), lp1());
+        row1.addView(btn("\u6536\u4ef6\u7bb1", new View.OnClickListener() {
             public void onClick(View v) { autoInbox(); }
-        }));
+        }), lp1());
         root.addView(row1);
 
         LinearLayout row2 = row();
         TextView ql = new TextView(this);
-        ql.setText("\u97f3\u8d28 ");
+        ql.setText("\u97f3\u8d28");
         ql.setTextColor(Color.rgb(200, 200, 220));
+        ql.setTextSize(13);
         row2.addView(ql);
         Spinner sp = new Spinner(this);
         ArrayAdapter<String> qa = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
@@ -153,15 +161,23 @@ public class MainActivity extends Activity {
             }
             public void onNothingSelected(AdapterView<?> p) { }
         });
-        row2.addView(sp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row2.addView(sp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f));
+
+        eqBtn = btn("\u97f3\u6548\uff1a" + presetName, new View.OnClickListener() {
+            public void onClick(View v) { showEq(); }
+        });
+        eqBtn.setTextSize(14);
+        row2.addView(eqBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
+
         row2.addView(btn("\u4e0b\u8f7d\u5f53\u524d", new View.OnClickListener() {
             public void onClick(View v) { download(); }
-        }));
+        }), lp1());
         root.addView(row2);
 
         ListView list = new ListView(this);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<String>());
         list.setAdapter(adapter);
+        list.setBackgroundColor(Color.rgb(18, 20, 34));
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> p, View v, int i, long id) { play(i); }
         });
@@ -169,85 +185,45 @@ public class MainActivity extends Activity {
 
         lyricView = new TextView(this);
         lyricView.setTextColor(Color.rgb(120, 230, 240));
-        lyricView.setTextSize(16);
+        lyricView.setTextSize(17);
         lyricView.setGravity(Gravity.CENTER);
         lyricView.setMinLines(2);
         lyricView.setMaxLines(3);
+        lyricView.setPadding(0, dp(8), 0, dp(8));
         root.addView(lyricView);
 
         LinearLayout row3 = row();
         row3.addView(btn("\u4e0a\u4e00\u9996", new View.OnClickListener() {
             public void onClick(View v) { prev(); }
-        }));
-        playBtn = btn("\u25b6", new View.OnClickListener() {
+        }), lp1());
+        playBtn = btn("\u25b6  \u64ad\u653e", new View.OnClickListener() {
             public void onClick(View v) { toggle(); }
         });
-        row3.addView(playBtn);
+        LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, dp(52), 1.4f);
+        row3.addView(playBtn, pb);
         row3.addView(btn("\u4e0b\u4e00\u9996", new View.OnClickListener() {
             public void onClick(View v) { next(); }
-        }));
+        }), lp1());
         root.addView(row3);
 
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        LinearLayout eqRow = row();
-        for (int i = 0; i < 10; i++) {
-            final int idx = i;
-            LinearLayout col = new LinearLayout(this);
-            col.setOrientation(LinearLayout.VERTICAL);
-            SeekBar sb = new SeekBar(this);
-            sb.setMax(240);
-            sb.setProgress(120);
-            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                public void onProgressChanged(SeekBar s, int pr, boolean fromUser) {
-                    gains[idx] = (pr - 120) / 10f;
-                    applyEq();
-                }
-                public void onStartTrackingTouch(SeekBar s) { }
-                public void onStopTrackingTouch(SeekBar s) { }
-            });
-            bars[i] = sb;
-            TextView lb = new TextView(this);
-            lb.setText(FREQS[i] >= 1000 ? (FREQS[i] / 1000) + "k" : String.valueOf(FREQS[i]));
-            lb.setTextColor(Color.rgb(170, 170, 200));
-            lb.setTextSize(9);
-            lb.setGravity(Gravity.CENTER);
-            col.addView(sb, new LinearLayout.LayoutParams(dp(48), dp(90)));
-            col.addView(lb, new LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.WRAP_CONTENT));
-            eqRow.addView(col);
-        }
-        hs.addView(eqRow);
-        root.addView(hs);
-
-        LinearLayout row4 = row();
-        String[] names = {"\u539f\u58f0", "\u6d41\u884c", "\u91cd\u4f4e\u97f3", "\u4eba\u58f0", "\u7535\u5b50"};
-        final float[][] presets = {
-                {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-                {2, 3, 1, 0, 0, 1, 2, 3, 3, 2},
-                {8, 7, 5, 2, 0, -2, -1, 1, 2, 3},
-                {-3, -2, 0, 2, 4, 4, 3, 1, -1, -2},
-                {5, 4, 0, -1, 0, 2, 3, 4, 4, 3}
-        };
-        for (int i = 0; i < names.length; i++) {
-            final float[] pr = presets[i];
-            row4.addView(btn(names[i], new View.OnClickListener() {
-                public void onClick(View v) { applyPreset(pr); }
-            }));
-        }
-        root.addView(row4);
-
         return root;
+    }
+
+    private LinearLayout.LayoutParams lp1() {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
     }
 
     private LinearLayout row() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
         return l;
     }
 
     private Button btn(String t, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(t);
-        b.setTextSize(12);
+        b.setTextSize(13);
         b.setAllCaps(false);
         b.setOnClickListener(l);
         return b;
@@ -257,12 +233,151 @@ public class MainActivity extends Activity {
         return (int) (x * getResources().getDisplayMetrics().density);
     }
 
+    private void showEq() {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(10, 12, 24));
+        root.setPadding(dp(20), dp(14), dp(20), dp(14));
+
+        LinearLayout head = row();
+        TextView t = new TextView(this);
+        t.setText("\u97f3\u6548\u8c03\u8282 \u00b7 10 \u6bb5\u5747\u8861\u5668");
+        t.setTextColor(Color.rgb(235, 240, 255));
+        t.setTextSize(19);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        head.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(btn("\u5173\u95ed", new View.OnClickListener() {
+            public void onClick(View v) { d.dismiss(); }
+        }));
+        root.addView(head);
+
+        String[] names = {"\u539f\u58f0", "\u6d41\u884c", "\u91cd\u4f4e\u97f3", "\u4eba\u58f0", "\u7535\u5b50"};
+        final float[][] presets = {
+                {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                {2, 3, 1, 0, 0, 1, 2, 3, 3, 2},
+                {8, 7, 5, 2, 0, -2, -1, 1, 2, 3},
+                {-3, -2, 0, 2, 4, 4, 3, 1, -1, -2},
+                {5, 4, 0, -1, 0, 2, 3, 4, 4, 3}
+        };
+        LinearLayout ps = row();
+        for (int i = 0; i < names.length; i++) {
+            final float[] pr = presets[i];
+            final String nm = names[i];
+            ps.addView(btn(nm, new View.OnClickListener() {
+                public void onClick(View v) { applyPreset(pr, nm); }
+            }), lp1());
+        }
+        root.addView(ps);
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0, dp(6), 0, dp(6));
+        for (int i = 0; i < 10; i++) {
+            final int idx = i;
+            LinearLayout r = row();
+            r.setPadding(0, dp(4), 0, dp(4));
+
+            TextView f = new TextView(this);
+            f.setText(FREQS[i] >= 1000 ? (FREQS[i] / 1000) + " kHz" : FREQS[i] + " Hz");
+            f.setTextColor(Color.rgb(180, 190, 215));
+            f.setTextSize(14);
+            f.setWidth(dp(95));
+            r.addView(f);
+
+            SeekBar sb = new SeekBar(this);
+            sb.setMax(240);
+            sb.setProgress((int) (120 + gains[i] * 10));
+            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(SeekBar s, int pr, boolean fromUser) {
+                    gains[idx] = (pr - 120) / 10f;
+                    if (dlgVals[idx] != null) dlgVals[idx].setText(fmt(gains[idx]));
+                    presetName = "\u81ea\u5b9a\u4e49";
+                    if (eqBtn != null) eqBtn.setText("\u97f3\u6548\uff1a" + presetName);
+                    applyEq();
+                }
+                public void onStartTrackingTouch(SeekBar s) { }
+                public void onStopTrackingTouch(SeekBar s) { }
+            });
+            dlgBars[i] = sb;
+            r.addView(sb, new LinearLayout.LayoutParams(0, dp(66), 1f));
+
+            TextView v2 = new TextView(this);
+            v2.setText(fmt(gains[i]));
+            v2.setTextColor(Color.rgb(120, 230, 240));
+            v2.setTextSize(14);
+            v2.setGravity(Gravity.END);
+            v2.setWidth(dp(92));
+            dlgVals[i] = v2;
+            r.addView(v2);
+
+            box.addView(r);
+            View line = new View(this);
+            line.setBackgroundColor(Color.rgb(32, 36, 56));
+            box.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+        }
+        sv.addView(box);
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        TextView tip = new TextView(this);
+        tip.setText("\u5de6\u4f4e\u97f3 \u2192 \u53f3\u9ad8\u97f3\uff0c\u62d6\u52a8\u5373\u65f6\u751f\u6548\uff08\u00b112 dB\uff09");
+        tip.setTextColor(Color.rgb(130, 140, 165));
+        tip.setTextSize(12);
+        tip.setGravity(Gravity.CENTER);
+        root.addView(tip);
+
+        d.setContentView(root);
+        d.show();
+    }
+
+    private String fmt(float db) {
+        return String.format("%+.1f dB", db);
+    }
+
+    private void applyPreset(float[] pr, String nm) {
+        for (int i = 0; i < 10; i++) {
+            gains[i] = pr[i];
+            if (dlgBars[i] != null) dlgBars[i].setProgress((int) (120 + pr[i] * 10));
+            if (dlgVals[i] != null) dlgVals[i].setText(fmt(pr[i]));
+        }
+        presetName = nm;
+        if (eqBtn != null) eqBtn.setText("\u97f3\u6548\uff1a" + presetName);
+        applyEq();
+    }
+
+    private void applyEq() {
+        if (eq == null) return;
+        try {
+            short[] range = eq.getBandLevelRange();
+            int n = eq.getNumberOfBands();
+            for (short i = 0; i < n; i++) {
+                int f = eq.getCenterFreq(i) / 1000;
+                int best = 0;
+                int bestd = Integer.MAX_VALUE;
+                for (int j = 0; j < 10; j++) {
+                    int d = Math.abs(FREQS[j] - f);
+                    if (d < bestd) {
+                        bestd = d;
+                        best = j;
+                    }
+                }
+                int lvl = (int) (gains[best] * 100);
+                if (lvl > range[1]) lvl = range[1];
+                if (lvl < range[0]) lvl = range[0];
+                eq.setBandLevel(i, (short) lvl);
+            }
+            eq.setEnabled(true);
+        } catch (Exception ignored) {
+        }
+    }
+
     private void autoInbox() {
         try {
             File dir = new File(getExternalFilesDir(null), "inbox");
             if (!dir.exists()) {
                 dir.mkdirs();
-                toast("\u6536\u4ef6\u7bb1\uff1a" + dir.getAbsolutePath());
+                toast("\u6536\u4ef6\u7bb1\u5df2\u5efa\uff1a" + dir.getAbsolutePath());
                 return;
             }
             File[] fs = dir.listFiles();
@@ -310,40 +425,6 @@ public class MainActivity extends Activity {
         while ((n = in.read(b)) > 0) os.write(b, 0, n);
         os.close();
         in.close();
-    }
-
-    private void applyPreset(float[] pr) {
-        for (int i = 0; i < 10; i++) {
-            gains[i] = pr[i];
-            bars[i].setProgress((int) (120 + pr[i] * 10));
-        }
-        applyEq();
-    }
-
-    private void applyEq() {
-        if (eq == null) return;
-        try {
-            short[] range = eq.getBandLevelRange();
-            int n = eq.getNumberOfBands();
-            for (short i = 0; i < n; i++) {
-                int f = eq.getCenterFreq(i) / 1000;
-                int best = 0;
-                int bestd = Integer.MAX_VALUE;
-                for (int j = 0; j < 10; j++) {
-                    int d = Math.abs(FREQS[j] - f);
-                    if (d < bestd) {
-                        bestd = d;
-                        best = j;
-                    }
-                }
-                int lvl = (int) (gains[best] * 100);
-                if (lvl > range[1]) lvl = range[1];
-                if (lvl < range[0]) lvl = range[0];
-                eq.setBandLevel(i, (short) lvl);
-            }
-            eq.setEnabled(true);
-        } catch (Exception ignored) {
-        }
     }
 
     private void scanLocal() {
@@ -399,8 +480,8 @@ public class MainActivity extends Activity {
 
     private void updateStatus() {
         String now = cur >= 0 && cur < tracks.size() ? tracks.get(cur).display() : "\u672a\u9009\u6b4c";
-        statusView.setText("\u97f3\u6e90\uff1a" + engineName + "  |  \u5217\u8868\uff1a" + tracks.size()
-                + " \u9996  |  \u8d1f\u8f7d\uff1a" + now);
+        statusView.setText("\u97f3\u6e90\uff1a" + engineName + "   \u00b7   \u5217\u8868 " + tracks.size()
+                + " \u9996   \u00b7   " + now);
     }
 
     private void play(int i) {
@@ -424,7 +505,7 @@ public class MainActivity extends Activity {
                 public void onPrepared(MediaPlayer m) {
                     attachEq();
                     m.start();
-                    playBtn.setText("\u23f8");
+                    playBtn.setText("\u23f8  \u6682\u505c");
                 }
             });
             mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
@@ -452,7 +533,7 @@ public class MainActivity extends Activity {
                 public void onPrepared(MediaPlayer m) {
                     attachEq();
                     m.start();
-                    playBtn.setText("\u23f8");
+                    playBtn.setText("\u23f8  \u6682\u505c");
                     toast("\u5f00\u64ad\uff1a" + t.title);
                 }
             });
@@ -542,7 +623,7 @@ public class MainActivity extends Activity {
             }
             eq = null;
         }
-        if (playBtn != null) playBtn.setText("\u25b6");
+        if (playBtn != null) playBtn.setText("\u25b6  \u64ad\u653e");
         lrcCur = -2;
     }
 
@@ -555,10 +636,10 @@ public class MainActivity extends Activity {
         try {
             if (mp.isPlaying()) {
                 mp.pause();
-                playBtn.setText("\u25b6");
+                playBtn.setText("\u25b6  \u7ee7\u7eed");
             } else {
                 mp.start();
-                playBtn.setText("\u23f8");
+                playBtn.setText("\u23f8  \u6682\u505c");
             }
         } catch (Exception ignored) {
         }
