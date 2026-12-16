@@ -13,9 +13,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
-import java.security.KeyFactory;
-import java.security.PublicKey;
-import java.security.spec.X509EncodedKeySpec;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -24,21 +21,41 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** 洛雪音源脚本运行桥：QuickJS 跑脚本，Java 实现 lx.* API。1.4：垫片 + utils.crypto */
+/** 洛雪音源脚本运行桥：QuickJS 跑脚本，Java 实现 lx.* API。 */
 public class LxEngine {
 
     private static final String TAG = "LXE";
 
     private final QuickJs js;
-    private final String initedJson;
+    private String initedJson = "";
 
     public LxEngine(String script) throws Exception {
         js = QuickJs.create();
-        js.set("__bridge", LxEngine.class, this);
-        js.evaluate(PRELUDE);
-        js.evaluate(script);
+        try {
+            js.set("__bridge", LxEngine.class, this);
+        } catch (Throwable t) {
+            Log.e(TAG, "set bridge fail: " + t, t);
+            throw new Exception("\u6865\u63a5\u5931\u8d25: " + t);
+        }
+        try {
+            js.evaluate(PRELUDE);
+        } catch (Throwable t) {
+            Log.e(TAG, "prelude fail: " + t, t);
+            throw new Exception("prelude: " + t.getMessage());
+        }
+        try {
+            js.evaluate(script);
+        } catch (Throwable t) {
+            Log.e(TAG, "script fail: " + t, t);
+            throw new Exception("script: " + t.getMessage());
+        }
         drain();
-        initedJson = str(js.evaluate("__lx.inited"));
+        try {
+            Object o = js.evaluate("__lx.inited");
+            initedJson = o == null ? "" : String.valueOf(o);
+        } catch (Throwable t) {
+            Log.e(TAG, "inited read fail: " + t, t);
+        }
         Log.i(TAG, "script loaded, inited=" + initedJson);
     }
 
@@ -354,7 +371,8 @@ public class LxEngine {
                  .replace("\r", "")
                  .replace(" ", "");
             byte[] der = android.util.Base64.decode(k, android.util.Base64.DEFAULT);
-            PublicKey pk = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
+            java.security.PublicKey pk = java.security.KeyFactory.getInstance("RSA")
+                    .generatePublic(new java.security.spec.X509EncodedKeySpec(der));
             Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");
             c.init(Cipher.ENCRYPT_MODE, pk);
             byte[] out = c.doFinal(android.util.Base64.decode(dataB64, android.util.Base64.NO_WRAP));
