@@ -52,7 +52,7 @@ public class SearchApi {
     /** 酷我返回的是 120/s4s51/16/xxx.jpg 这种短路径，换成 500 大图。 */
     private static String cover(String shortPath) {
         if (shortPath == null) return "";
-        String p = shortPath.replace("&nbsp;", "").trim();
+        String p = unesc(shortPath).trim();
         if (p.length() == 0) return "";
         int i = p.indexOf('/');
         if (i > 0 && p.substring(0, i).matches("[0-9]+")) {
@@ -125,7 +125,7 @@ public class SearchApi {
                 }
                 JSONObject al = s.optJSONObject("album");
                 Track t = mk("wy", s.optString("id"), s.optString("name"), ar.toString(), al == null ? "" : al.optString("name"));
-                if (al != null) t.pic = al.optString("picUrl", "");
+                if (al != null) t.pic = unesc(al.optString("picUrl", ""));
                 out.add(t);
             }
         } catch (Exception e) {
@@ -153,29 +153,43 @@ public class SearchApi {
         return out;
     }
 
-    /** 处理反斜杠+u0026 这类字面量转义，以及 &nbsp;。 */
+    /** 解码 \\u0026 这类字面量转义，并处理 &quot; / &amp; 等 HTML 实体。 */
     private static String unesc(String s) {
         if (s == null) return "";
-        String t = s.replace("&nbsp;", " ").replace("&amp;", "&");
+        String t = s;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < t.length(); i++) {
             char c = t.charAt(i);
-            if (c == '\\' && i + 5 < t.length() + 1) {
-                if (t.charAt(i + 1) == 'u' || t.charAt(i + 1) == 'U') {
-                    String hex = t.substring(i + 2, Math.min(i + 6, t.length()));
-                    if (hex.length() == 4) {
-                        try {
-                            sb.append((char) Integer.parseInt(hex, 16));
-                            i += 5;
-                            continue;
-                        } catch (Exception ignored) {
-                        }
+            if (c == '\\' && i + 1 < t.length()) {
+                if (t.charAt(i + 1) == '\\' && i + 2 < t.length()
+                        && (t.charAt(i + 2) == 'u' || t.charAt(i + 2) == 'U')) {
+                    continue;
+                }
+                if ((t.charAt(i + 1) == 'u' || t.charAt(i + 1) == 'U') && i + 6 <= t.length()) {
+                    String hex = t.substring(i + 2, i + 6);
+                    try {
+                        sb.append((char) Integer.parseInt(hex, 16));
+                        i += 5;
+                        continue;
+                    } catch (Exception ignored) {
                     }
                 }
             }
             sb.append(c);
         }
-        return sb.toString();
+        return html(sb.toString());
+    }
+
+    /** 两轮替换，能把 &amp;quot; 这类双转义也拉回成 "。 */
+    private static String html(String s) {
+        String r = s;
+        for (int k = 0; k < 2; k++) {
+            r = r.replace("&quot;", "\"").replace("&apos;", "'")
+                    .replace("&#39;", "'").replace("&lt;", "<")
+                    .replace("&gt;", ">").replace("&nbsp;", " ")
+                    .replace("&amp;", "&");
+        }
+        return r;
     }
 
     /** 四平台一起搜，顺序 酷我 → QQ → 网易 → 酷狗。 */
