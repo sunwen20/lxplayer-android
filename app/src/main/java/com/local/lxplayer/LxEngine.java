@@ -189,6 +189,22 @@ public class LxEngine implements LxBridge {
         }
     }
 
+    /** \u4e0d\u52a0\u8f7d\u97f3\u6e90\u811a\u672c\uff0c\u76f4\u63a5\u62fc\u9177\u6211\u76f4\u8fde\u5730\u5740\u3002 */
+    public static String direct(String source, String songmid, String quality) {
+        if (songmid == null || songmid.length() == 0) return null;
+        JSONObject o = new JSONObject();
+        try {
+            o.put("songmid", songmid);
+            o.put("source", source == null ? "" : source);
+        } catch (Exception ignored) {
+        }
+        try {
+            return tryDirect(source, o.toString(), quality);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static String levelOf(String quality) {
         String q = quality == null ? "" : quality.toLowerCase();
         if (q.indexOf("flac") >= 0 || q.indexOf("loss") >= 0) {
