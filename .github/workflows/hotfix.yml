@@ -15,18 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply patch v11
+      - name: Apply patch v12
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/tXUVtgUQRL" -o /tmp/patch_v11.py
-          wc -c /tmp/patch_v11.py
-          python3 /tmp/patch_v11.py .
-          grep -n "launchMode" app/src/main/AndroidManifest.xml
+          curl -fsSL "https://aka.doubaocdn.com/s/rMqcINpON1" -o /tmp/patch_v12.py
+          wc -c /tmp/patch_v12.py
+          python3 /tmp/patch_v12.py .
+          ls -l app/src/main/java/com/local/lxplayer/
 
       - name: Commit patch
         run: |
           git config user.email "ci@local"
           git config user.name "ci"
-          git commit -am "fix: apply patch v11 [skip ci]" || true
+          git commit -am "feat: apply patch v12 island lyric [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
@@ -76,7 +76,7 @@ jobs:
           git config user.email "ci@local"
           git config user.name "ci"
           cp build.log ci.log 2>/dev/null || true
-          cp /tmp/patch_v11.py patch_v11_dbg.py 2>/dev/null || true
-          git add -f ci.log patch_v11_dbg.py || true
+          cp /tmp/patch_v12.py patch_v12_dbg.py 2>/dev/null || true
+          git add -f ci.log patch_v12_dbg.py || true
           git commit -m "ci: log [skip ci]" || true
           git push || true
