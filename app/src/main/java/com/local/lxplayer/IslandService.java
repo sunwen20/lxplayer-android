@@ -156,19 +156,19 @@ public class IslandService extends Service {
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xF2151726);
-        bg.setCornerRadius(dp(34));
+        bg.setCornerRadius(dp(40));
         bg.setStroke(dp(1), 0x33FFFFFF);
         root.setBackground(bg);
-        root.setMinimumWidth((int) (screenW() * 0.26f));
-        root.setPadding(dp(26), dp(9), dp(26), dp(9));
+        root.setMinimumWidth((int) (screenW() * 0.46f));
+        root.setPadding(dp(34), dp(11), dp(34), dp(11));
         root.setElevation(dp(10));
 
         lrcTv = new TextView(this);
         lrcTv.setTextColor(0xFFE9EDF9);
-        lrcTv.setTextSize(14);
+        lrcTv.setTextSize(16);
         lrcTv.setSingleLine(true);
         lrcTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        lrcTv.setMaxWidth((int) (screenW() * 0.82f));
+        lrcTv.setMaxWidth((int) (screenW() * 0.88f));
         lrcTv.setGravity(Gravity.CENTER);
         lrcTv.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { setExpanded(!expanded); }
@@ -183,18 +183,18 @@ public class IslandService extends Service {
 
         titleTv = new TextView(this);
         titleTv.setTextColor(0xFF9FB0D0);
-        titleTv.setTextSize(10);
+        titleTv.setTextSize(11);
         titleTv.setSingleLine(true);
         titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titleTv.setMaxWidth((int) (screenW() * 0.9f));
         titleTv.setGravity(Gravity.CENTER);
-        titleTv.setPadding(0, dp(5), 0, 0);
+        titleTv.setPadding(0, dp(6), 0, 0);
         ctl.addView(titleTv);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
-        row.setPadding(0, dp(7), 0, dp(1));
+        row.setPadding(0, dp(9), 0, dp(2));
         ctl.addView(row);
 
         row.addView(key("⏮", new View.OnClickListener() {
@@ -213,15 +213,15 @@ public class IslandService extends Service {
         TextView t = new TextView(this);
         t.setText(g);
         t.setTextColor(0xFFE9EDF9);
-        t.setTextSize(15);
+        t.setTextSize(17);
         t.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
         bg.setColor(0x1FFFFFFF);
         bg.setStroke(dp(1), 0x33FFFFFF);
         t.setBackground(bg);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(40), dp(40));
-        p.setMargins(dp(10), 0, dp(10), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(48), dp(48));
+        p.setMargins(dp(16), 0, dp(16), 0);
         t.setLayoutParams(p);
         t.setOnClickListener(l);
         return t;
@@ -230,17 +230,17 @@ public class IslandService extends Service {
     private void setExpanded(boolean e) {
         expanded = e;
         ctl.setVisibility(e ? View.VISIBLE : View.GONE);
-        root.setPadding(dp(26), dp(9), dp(26), dp(e ? 13 : 9));
-        lrcTv.setMaxWidth((int) (screenW() * (e ? 0.9f : 0.82f)));
-        lrcTv.setTextSize(e ? 16 : 14);
+        root.setPadding(dp(34), dp(11), dp(34), dp(e ? 15 : 11));
+        lrcTv.setMaxWidth((int) (screenW() * 0.88f));
+        lrcTv.setTextSize(e ? 18 : 16);
         titleTv.setMaxWidth((int) (screenW() * 0.9f));
         H.removeCallbacks(fold);
-        if (e) H.postDelayed(fold, 9000);
+        if (e) H.postDelayed(fold, 12000);
     }
 
     private void poke() {
         H.removeCallbacks(fold);
-        H.postDelayed(fold, 9000);
+        H.postDelayed(fold, 12000);
     }
 
     private boolean refreshUi() {
