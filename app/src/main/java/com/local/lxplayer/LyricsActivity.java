@@ -224,6 +224,8 @@ public class LyricsActivity extends Activity {
     }
 
     private void style() {
+        final int RED = Color.rgb(255, 77, 99);
+        final int RED_DIM = Color.rgb(206, 58, 82);
         for (int i = 0; i < lines.size(); i++) {
             TextView v = lines.get(i);
             int d = Math.abs(i - hi);
@@ -231,6 +233,10 @@ public class LyricsActivity extends Activity {
                 v.setTextColor(Color.WHITE);
                 v.setTextSize(24);
                 v.setTypeface(Typeface.DEFAULT_BOLD);
+            } else if (hi >= 0 && i < hi) {
+                v.setTextColor(d <= 3 ? RED : RED_DIM);
+                v.setTextSize(18);
+                v.setTypeface(Typeface.DEFAULT);
             } else {
                 v.setTextColor(d <= 2 || hi < 0 ? Color.rgb(200, 208, 232) : Color.rgb(105, 115, 145));
                 v.setTextSize(18);

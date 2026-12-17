@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
     private Equalizer eq;
     private int cur = -1;
     private LxEngine engine;
-    private String engineName = "\u65e0\u97f3\u6e90\uff08\u9177\u6211\u76f4\u8fde\uff09";
+    private String engineName = "\u672a\u5bfc\u5165\u97f3\u6e90";
     private String quality = "320k";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<Long> lrcTs = new ArrayList<>();
@@ -124,11 +124,25 @@ public class MainActivity extends Activity {
         root.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         TextView title = new TextView(this);
-        title.setText("\u97f3\u6e90\u64ad\u653e\u5668");
+        title.setText("\u58f0\u5c7f");
         title.setTextColor(Color.rgb(232, 236, 255));
         title.setTextSize(18);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(title);
+        final long[] taps = new long[]{0L, 0L};
+        title.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                long n = System.currentTimeMillis();
+                if (n - taps[0] < 900L) taps[1]++;
+                else taps[1] = 1L;
+                taps[0] = n;
+                if (taps[1] >= 3L) {
+                    taps[1] = 0L;
+                    taps[0] = 0L;
+                    toggleDirect();
+                }
+            }
+        });
 
         statusView = new TextView(this);
         statusView.setTextColor(Color.rgb(140, 200, 255));
@@ -325,7 +339,7 @@ public class MainActivity extends Activity {
         root.addView(t);
 
         TextView tip = new TextView(this);
-        tip.setText("\u70b9\u4e00\u4e2a\u5373\u5207\u6362\uff1b\u6ca1\u97f3\u6e90\u4e5f\u80fd\u64ad\u9177\u6211\u7684\u6b4c");
+        tip.setText("\u70b9\u4e00\u4e2a\u5373\u5207\u6362\u97f3\u6e90\uff1b\u4e5f\u53ef\u4ee5\u5bfc\u5165\u65b0\u7684 .js");
         tip.setTextColor(Color.rgb(150, 160, 190));
         tip.setTextSize(12);
         tip.setPadding(0, dp(6), 0, dp(8));
@@ -348,7 +362,7 @@ public class MainActivity extends Activity {
 
         if (fs.length == 0) {
             TextView e = new TextView(this);
-            e.setText("\u8fd8\u6ca1\u5bfc\u5165\u97f3\u6e90\u3002\u73b0\u5728\u53ef\u4ee5\u5148\u7528\u9177\u6211\u76f4\u8fde\u542c\u6b4c\u3002");
+            e.setText("\u8fd8\u6ca1\u5bfc\u5165\u97f3\u6e90\u3002\u70b9\u4e0b\u9762\u5bfc\u5165\u4e00\u4e2a .js \u5373\u53ef\u5f00\u59cb\u542c\u6b4c\u3002");
             e.setTextColor(Color.rgb(180, 190, 215));
             e.setTextSize(13);
             e.setPadding(0, dp(10), 0, dp(10));
@@ -373,13 +387,7 @@ public class MainActivity extends Activity {
                 d.dismiss();
                 pickFile(REQ_SRC);
             }
-        }), lp1());
-        rowA.addView(btn("\u7528\u514d\u6e90\u76f4\u8fde", new View.OnClickListener() {
-            public void onClick(View v) {
-                clearSource();
-                d.dismiss();
-            }
-        }), lp1());
+        }), new LinearLayout.LayoutParams(0, dp(44), 1f));
         root.addView(rowA);
 
         root.addView(btn("\u5173\u95ed", new View.OnClickListener() {
@@ -418,9 +426,18 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("src").apply();
-        engineName = "\u65e0\u97f3\u6e90\uff08\u9177\u6211\u76f4\u8fde\uff09";
+        engineName = "\u672a\u5bfc\u5165\u97f3\u6e90";
         updateStatus();
-        toast("\u5df2\u5207\u5230\u514d\u6e90\u76f4\u8fde");
+    }
+
+    private boolean directOn() {
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("direct", false);
+    }
+
+    private void toggleDirect() {
+        boolean v = !directOn();
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("direct", v).apply();
+        updateStatus();
     }
 
     private void showEq() {
@@ -774,11 +791,13 @@ public class MainActivity extends Activity {
     private String resolve(Track t) throws Exception {
         String sp = getSharedPreferences(PREFS, MODE_PRIVATE).getString("src", null);
         if (sp == null || !new File(sp).exists()) {
-            String d = LxEngine.direct(t.source, t.songmid, quality);
-            if (d != null) {
-                return d;
+            if (directOn()) {
+                String d = LxEngine.direct(t.source, t.songmid, quality);
+                if (d != null) {
+                    return d;
+                }
             }
-            throw new Exception("\u6ca1\u5bfc\u5165\u97f3\u6e90\uff1a\u53ea\u6709\u9177\u6211\u7684\u6b4c\u80fd\u514d\u6e90\u76f4\u8fde");
+            throw new Exception("\u8fd8\u6ca1\u5bfc\u5165\u97f3\u6e90\uff1a\u5148\u5728\u201c\u97f3\u6e90\u7ba1\u7406\u201d\u91cc\u5bfc\u5165\u4e00\u4e2a .js");
         }
         LxEngine e = engine();
         JSONObject mi = new JSONObject();

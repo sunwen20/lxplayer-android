@@ -312,6 +312,11 @@ public class NowPlayingActivity extends Activity {
                 v.setTextSize(19);
                 v.setTypeface(Typeface.DEFAULT_BOLD);
                 v.setAlpha(1f);
+            } else if (idx >= 0 && i < idx) {
+                v.setTextColor(d <= 3 ? Color.rgb(255, 77, 99) : Color.rgb(196, 56, 78));
+                v.setTextSize(15);
+                v.setTypeface(Typeface.DEFAULT);
+                v.setAlpha(1f);
             } else {
                 v.setTextColor(Color.rgb(130, 140, 170));
                 v.setTextSize(15);
