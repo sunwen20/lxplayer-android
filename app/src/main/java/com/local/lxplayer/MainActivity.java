@@ -414,9 +414,6 @@ public class MainActivity extends Activity {
     }
 
     private void autoNewDay() {
-        final String today = todayStamp();
-        String last = getSharedPreferences(PREFS, MODE_PRIVATE).getString("newday", "");
-        if (today.equals(last)) return;
         ui.postDelayed(new Runnable() {
             public void run() {
                 if (tracks.isEmpty()) loadNewSongs();
