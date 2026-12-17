@@ -927,16 +927,18 @@ public class MainActivity extends Activity {
                 try {
                     if ("kw".equals(t.source)) {
                         JSONArray l = null;
-                        for (int k = 0; k < 8 && l == null; k++) {
+                        for (int k = 0; k < 14 && l == null; k++) {
                             try {
+                                String rid = Integer.toHexString((int) (System.nanoTime() & 0x7fffffff))
+                                        + Integer.toHexString(k * 7919 + 13);
                                 String body = httpGetText("https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId="
-                                        + t.songmid + "&httpsStatus=1", "https://m.kuwo.cn/");
+                                        + t.songmid + "&httpsStatus=1&reqId=" + rid, "https://m.kuwo.cn/");
                                 JSONObject d = new JSONObject(body).optJSONObject("data");
                                 JSONArray r = d == null ? null : d.optJSONArray("lrclist");
                                 if (r != null && r.length() > 0) l = r;
                             } catch (Exception ignored) {
                             }
-                            if (l == null) Thread.sleep(250);
+                            if (l == null) Thread.sleep(300);
                         }
                         if (l != null) {
                             for (int i = 0; i < l.length(); i++) {
@@ -945,6 +947,25 @@ public class MainActivity extends Activity {
                                 if (sec < 0) continue;
                                 ts.add((long) (sec * 1000));
                                 tx.add(s.optString("lineLyric", ""));
+                            }
+                        } else {
+                            try {
+                                String q = Uri.encode((t.title == null ? "" : t.title) + " "
+                                        + (t.artist == null ? "" : t.artist));
+                                String body2 = httpGetText("https://music.163.com/api/search/get/web?s=" + q
+                                        + "&type=1&limit=1&offset=0", "https://music.163.com/");
+                                JSONObject rs = new JSONObject(body2).optJSONObject("result");
+                                JSONArray sg = rs == null ? null : rs.optJSONArray("songs");
+                                if (sg != null && sg.length() > 0) {
+                                    String sid = sg.getJSONObject(0).optString("id", "");
+                                    if (sid.length() > 0) {
+                                        String body3 = httpGetText("https://music.163.com/api/song/lyric?id="
+                                                + sid + "&lv=1&kv=1&tv=-1", "https://music.163.com/");
+                                        JSONObject l3 = new JSONObject(body3).optJSONObject("lrc");
+                                        parseLrcText(l3 == null ? "" : l3.optString("lyric", ""), ts, tx);
+                                    }
+                                }
+                            } catch (Exception ignored) {
                             }
                         }
                     } else if ("tx".equals(t.source)) {
