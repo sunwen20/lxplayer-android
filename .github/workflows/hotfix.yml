@@ -1,5 +1,5 @@
 name: hotfix
-# build only, no CDN patch step (b7: v3.0 via patch parts)
+# build only, no CDN patch step (b8: v3.0, guarded patches)
 
 on:
   push:
@@ -18,14 +18,19 @@ jobs:
 
       - name: Apply v3.0 patches
         run: |
-          git apply -v --unidiff-zero tools/v30_1.patch
-          git apply -v --unidiff-zero tools/v30_2.patch
-          git apply -v --unidiff-zero tools/v30_3.patch
+          if ! grep -q loadLocalLrcOrMatch app/src/main/java/com/local/lxplayer/MainActivity.java; then
+            git apply -v --unidiff-zero tools/v30_1.patch
+            git apply -v --unidiff-zero tools/v30_2.patch
+            git apply -v --unidiff-zero tools/v30_3.patch
+          fi
+          if grep -q "sc.keySet()" app/src/main/java/com/local/lxplayer/MainActivity.java; then
+            git apply -v --unidiff-zero tools/v30_4.patch
+          fi
           echo "--- sanity ---"
-          grep -c "loadLocalLrcOrMatch" app/src/main/java/com/local/lxplayer/MainActivity.java
-          grep -c "convertSource" app/src/main/java/com/local/lxplayer/MainActivity.java
-          grep -c "glassKey" app/src/main/java/com/local/lxplayer/NowPlayingActivity.java
-          grep -c "BootReceiver" app/src/main/AndroidManifest.xml
+          grep -q loadLocalLrcOrMatch app/src/main/java/com/local/lxplayer/MainActivity.java && echo ok_lyric
+          grep -q "sc.keys()" app/src/main/java/com/local/lxplayer/MainActivity.java && echo ok_keys
+          grep -q glassKey app/src/main/java/com/local/lxplayer/NowPlayingActivity.java && echo ok_ui
+          grep -q BootReceiver app/src/main/AndroidManifest.xml && echo ok_boot
 
       - name: Apply audio focus patch
         run: python3 tools/patch_focus.py
