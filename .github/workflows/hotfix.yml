@@ -17,10 +17,10 @@ jobs:
 
       - name: Apply patches
         run: |
-          python3 tools/patch_v4.py
+          python3 tools/patch_v5.py
           git config user.email "ci@local"
           git config user.name "ci"
-          git commit -am "fix: apply patch v4 [skip ci]" || true
+          git commit -am "fix: apply patch v5 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
