@@ -60,6 +60,16 @@ public class NowPlayingActivity extends Activity {
     };
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        IslandService.onUiResume(this);
+    }
+
+    protected void onPause() {
+        super.onPause();
+        IslandService.onUiPause(getApplicationContext());
+    }
+
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(buildUi());

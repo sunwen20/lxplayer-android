@@ -25,6 +25,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -106,6 +107,18 @@ public class MainActivity extends Activity {
     };
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        IslandService.onUiResume(this);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        IslandService.onUiPause(getApplicationContext());
+    }
+
+    @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         inst = this;
@@ -127,6 +140,9 @@ public class MainActivity extends Activity {
         ui.postDelayed(new Runnable() {
             public void run() { autoInbox(); }
         }, 800);
+        ui.postDelayed(new Runnable() {
+            public void run() { askIsland(); }
+        }, 1800);
     }
 
     private View buildUi() {
@@ -1539,6 +1555,75 @@ public class MainActivity extends Activity {
         while ((n = in.read(b)) > 0) bos.write(b, 0, n);
         in.close();
         return new String(bos.toByteArray(), "UTF-8");
+    }
+
+    private void askIsland() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("islandAsk", false)) return;
+        try {
+            if (Settings.canDrawOverlays(this)) return;
+        } catch (Throwable t) {
+            return;
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("islandAsk", true).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("\u60ac\u6d6e\u6b4c\u8bcd")
+                .setMessage("\u5207\u51fa\u754c\u9762\u540e\u4f1a\u5728\u5c4f\u5e55\u9876\u90e8\u663e\u793a\u6b4c\u8bcd\uff0c"
+                        + "\u70b9\u4e00\u4e0b\u5c31\u80fd\u4e0a\u4e00\u9996 / \u64ad\u653e / \u4e0b\u4e00\u9996\u3002\n"
+                        + "\u9700\u8981\u5f00\u542f\u300c\u663e\u793a\u5728\u5176\u4ed6\u5e94\u7528\u4e0a\u5c42\u300d\u6743\u9650\u3002")
+                .setPositiveButton("\u53bb\u5f00\u542f", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                })
+                .setNegativeButton("\u4ee5\u540e\u518d\u8bf4", null)
+                .show();
+    }
+
+    // ==== 供悬浮歌词调用 ====
+    public String lrcNow() {
+        if (lrcCur >= 0 && lrcCur < lrcTx.size()) {
+            String s = lrcTx.get(lrcCur);
+            if (s != null && s.trim().length() > 0) return s.trim();
+        }
+        return "";
+    }
+
+    public static boolean hasTrack() {
+        return inst != null && inst.nowTrack() != null;
+    }
+
+    public static String sLrc() {
+        return inst == null ? "" : inst.lrcNow();
+    }
+
+    public static String sTitle() {
+        if (inst == null) return "";
+        Track t = inst.nowTrack();
+        if (t == null) return "";
+        String s = t.title == null ? "" : t.title;
+        if (t.artist != null && t.artist.length() > 0) s = s + " - " + t.artist;
+        return s;
+    }
+
+    public static boolean sPlaying() {
+        return inst != null && inst.isPlayingNow();
+    }
+
+    public static void sToggle() {
+        if (inst != null) inst.toggle();
+    }
+
+    public static void sNext() {
+        if (inst != null) inst.next();
+    }
+
+    public static void sPrev() {
+        if (inst != null) inst.prev();
     }
 
     private String safe(String s) {
