@@ -116,29 +116,30 @@ public class LyricsActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(btn("\u4e0a\u4e00\u9996", new View.OnClickListener() {
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(0, dp(8), 0, dp(2));
+        row.addView(iconBtn("⏮", false, new View.OnClickListener() {
             public void onClick(View v) {
                 MainActivity a = MainActivity.inst;
                 if (a != null) a.uiPrev();
             }
-        }), new LinearLayout.LayoutParams(0, dp(46), 1f));
-        playBtn = btn("\u25b6  \u64ad\u653e", new View.OnClickListener() {
+        }), new LinearLayout.LayoutParams(dp(56), dp(56)));
+        playBtn = iconBtn("▶", true, new View.OnClickListener() {
             public void onClick(View v) {
                 MainActivity a = MainActivity.inst;
                 if (a != null) a.uiToggle();
             }
         });
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, dp(46), 1.4f);
-        pl.leftMargin = dp(8);
-        pl.rightMargin = dp(8);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(78), dp(78));
+        pl.leftMargin = dp(34);
+        pl.rightMargin = dp(34);
         row.addView(playBtn, pl);
-        row.addView(btn("\u4e0b\u4e00\u9996", new View.OnClickListener() {
+        row.addView(iconBtn("⏭", false, new View.OnClickListener() {
             public void onClick(View v) {
                 MainActivity a = MainActivity.inst;
                 if (a != null) a.uiNext();
             }
-        }), new LinearLayout.LayoutParams(0, dp(46), 1f));
+        }), new LinearLayout.LayoutParams(dp(56), dp(56)));
         root.addView(row);
 
         timeV = new TextView(this);
@@ -149,6 +150,36 @@ public class LyricsActivity extends Activity {
         root.addView(timeV);
 
         return root;
+    }
+
+    private Button iconBtn(String glyph, boolean main, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(glyph);
+        b.setAllCaps(false);
+        b.setTextColor(main ? Color.WHITE : Color.rgb(226, 233, 250));
+        b.setTextSize(main ? 25 : 19);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setPadding(0, 0, 0, 0);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setBackground(circleBg(main));
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private GradientDrawable circleBg(boolean main) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        if (main) {
+            g.setOrientation(GradientDrawable.Orientation.TL_BR);
+            g.setColors(new int[]{0xFFFF5A70, 0xFFFF3B6E});
+        } else {
+            g.setColor(0x2EFFFFFF);
+            g.setStroke(dp(1), 0x3DFFFFFF);
+        }
+        return g;
     }
 
     private void refresh() {
@@ -172,7 +203,7 @@ public class LyricsActivity extends Activity {
             size = ts.size();
             build(tx);
         }
-        playBtn.setText(a.isPlayingNow() ? "\u23f8  \u6682\u505c" : "\u25b6  \u64ad\u653e");
+        playBtn.setText(a.isPlayingNow() ? "⏸" : "▶");
         int pos = a.posNow();
         int dur = a.durNow();
         timeV.setText(fmt(pos) + " / " + fmt(dur));
@@ -224,23 +255,19 @@ public class LyricsActivity extends Activity {
     }
 
     private void style() {
-        final int RED = Color.rgb(255, 77, 99);
-        final int RED_DIM = Color.rgb(206, 58, 82);
+        final int HOT = Color.rgb(255, 88, 108);
         for (int i = 0; i < lines.size(); i++) {
             TextView v = lines.get(i);
-            int d = Math.abs(i - hi);
             if (i == hi) {
-                v.setTextColor(Color.WHITE);
-                v.setTextSize(24);
+                v.setTextColor(HOT);
+                v.setTextSize(25);
                 v.setTypeface(Typeface.DEFAULT_BOLD);
-            } else if (hi >= 0 && i < hi) {
-                v.setTextColor(d <= 3 ? RED : RED_DIM);
-                v.setTextSize(18);
-                v.setTypeface(Typeface.DEFAULT);
+                v.setAlpha(1f);
             } else {
-                v.setTextColor(d <= 2 || hi < 0 ? Color.rgb(200, 208, 232) : Color.rgb(105, 115, 145));
+                v.setTextColor(Color.rgb(196, 204, 230));
                 v.setTextSize(18);
                 v.setTypeface(Typeface.DEFAULT);
+                v.setAlpha(0.9f);
             }
         }
     }

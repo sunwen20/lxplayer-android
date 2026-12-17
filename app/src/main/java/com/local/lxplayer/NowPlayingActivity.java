@@ -306,22 +306,16 @@ public class NowPlayingActivity extends Activity {
     private void styleLines(int idx) {
         for (int i = 0; i < lines.size(); i++) {
             TextView v = lines.get(i);
-            int d = Math.abs(i - idx);
             if (i == idx) {
-                v.setTextColor(Color.rgb(255, 255, 255));
+                v.setTextColor(Color.rgb(255, 88, 108));
                 v.setTextSize(19);
                 v.setTypeface(Typeface.DEFAULT_BOLD);
                 v.setAlpha(1f);
-            } else if (idx >= 0 && i < idx) {
-                v.setTextColor(d <= 3 ? Color.rgb(255, 77, 99) : Color.rgb(196, 56, 78));
-                v.setTextSize(15);
-                v.setTypeface(Typeface.DEFAULT);
-                v.setAlpha(1f);
             } else {
-                v.setTextColor(Color.rgb(130, 140, 170));
+                v.setTextColor(Color.rgb(196, 204, 230));
                 v.setTextSize(15);
                 v.setTypeface(Typeface.DEFAULT);
-                v.setAlpha(d <= 2 ? 0.85f : 0.5f);
+                v.setAlpha(0.9f);
             }
         }
     }

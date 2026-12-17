@@ -8,7 +8,13 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.Typeface;
 import android.media.MediaPlayer;
 import android.media.audiofx.Equalizer;
@@ -54,9 +60,12 @@ import java.util.List;
 
 public class MainActivity extends Activity {
 
+    private View rootView;
+
     private static final int REQ_PERM = 11;
     private static final int REQ_SRC = 12;
     private static final int REQ_LIST = 13;
+    private static final int REQ_WALL = 14;
     private static final String PREFS = "lx";
 
     /** 二级播放页靠它拿播放状态。 */
@@ -120,7 +129,8 @@ public class MainActivity extends Activity {
     private View buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(12, 14, 26));
+        rootView = root;
+        root.setBackgroundDrawable(appBg());
         root.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         TextView title = new TextView(this);
@@ -203,10 +213,19 @@ public class MainActivity extends Activity {
         }), lp1());
         root.addView(row2);
 
+        LinearLayout row2b = row();
+        row2b.addView(btn("🔥  今日新歌", new View.OnClickListener() {
+            public void onClick(View v) { loadNewSongs(); }
+        }), lp1());
+        row2b.addView(btn("🖼  换壁纸", new View.OnClickListener() {
+            public void onClick(View v) { showWall(); }
+        }), lp1());
+        root.addView(row2b);
+
         ListView list = new ListView(this);
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<String>());
         list.setAdapter(adapter);
-        list.setBackgroundColor(Color.rgb(18, 20, 34));
+        list.setBackgroundColor(0x73060A16);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> p, View v, int i, long id) { playFromList(i); }
         });
@@ -267,8 +286,176 @@ public class MainActivity extends Activity {
         b.setText(t);
         b.setTextSize(13);
         b.setAllCaps(false);
+        b.setTextColor(Color.rgb(228, 234, 250));
+        b.setPadding(dp(10), dp(4), dp(10), dp(4));
+        b.setBackground(roundBg(0xC21A2038, 0x2EFFFFFF, dp(14)));
         b.setOnClickListener(l);
         return b;
+    }
+
+    private GradientDrawable roundBg(int fill, int stroke, float r) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(r);
+        if (stroke != 0) g.setStroke(dp(1), stroke);
+        return g;
+    }
+
+    private Drawable appBg() {
+        File f = new File(getFilesDir(), "wall.jpg");
+        Drawable under = null;
+        if (f.exists()) {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inSampleSize = 2;
+                android.graphics.Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+                if (bm != null) under = new BitmapDrawable(getResources(), bm);
+            } catch (Throwable ignored) {
+            }
+        }
+        boolean custom = under != null;
+        if (!custom) {
+            under = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{0xFF06080F, 0xFF131130, 0xFF24102C});
+        }
+        Drawable scrim = new ColorDrawable(custom ? 0xA6060A16 : 0x00000000);
+        return new LayerDrawable(new Drawable[]{under, scrim});
+    }
+
+    private void showWall() {
+        final Dialog d = new Dialog(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(20, 23, 38));
+        root.setPadding(dp(16), dp(14), dp(16), dp(14));
+        TextView t = new TextView(this);
+        t.setText("更换壁纸");
+        t.setTextColor(Color.rgb(236, 240, 255));
+        t.setTextSize(16);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(t);
+        TextView tip = new TextView(this);
+        tip.setText("选一张图片做主页面背景，会自动压暗保证文字清楚");
+        tip.setTextColor(Color.rgb(150, 160, 190));
+        tip.setTextSize(12);
+        tip.setPadding(0, dp(6), 0, dp(12));
+        root.addView(tip);
+        LinearLayout r1 = row();
+        r1.addView(btn("选图片", new View.OnClickListener() {
+            public void onClick(View v) {
+                d.dismiss();
+                pickImage();
+            }
+        }), lp1());
+        r1.addView(btn("恢复默认", new View.OnClickListener() {
+            public void onClick(View v) {
+                d.dismiss();
+                try {
+                    new File(getFilesDir(), "wall.jpg").delete();
+                } catch (Throwable ignored) {
+                }
+                if (rootView != null) rootView.setBackgroundDrawable(appBg());
+                toast("已恢复默认背景");
+            }
+        }), lp1());
+        root.addView(r1);
+        LinearLayout r2 = row();
+        r2.addView(btn("关闭", new View.OnClickListener() {
+            public void onClick(View v) { d.dismiss(); }
+        }), lp1());
+        root.addView(r2);
+        d.setContentView(root);
+        d.show();
+    }
+
+    private void pickImage() {
+        Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        it.addCategory(Intent.CATEGORY_OPENABLE);
+        it.setType("image/*");
+        try {
+            startActivityForResult(it, REQ_WALL);
+        } catch (Exception e) {
+            toast("打不开图片选择器");
+        }
+    }
+
+    private void importWall(Uri uri) {
+        try {
+            InputStream is = getContentResolver().openInputStream(uri);
+            android.graphics.Bitmap bm = BitmapFactory.decodeStream(is);
+            if (is != null) is.close();
+            if (bm == null) {
+                toast("这张图读不了");
+                return;
+            }
+            int max = 2200;
+            int w = bm.getWidth();
+            int h = bm.getHeight();
+            float k = 1f;
+            if (w > max || h > max) k = Math.min((float) max / w, (float) max / h);
+            if (k < 1f) {
+                bm = android.graphics.Bitmap.createScaledBitmap(bm,
+                        Math.max(1, (int) (w * k)), Math.max(1, (int) (h * k)), true);
+            }
+            FileOutputStream os = new FileOutputStream(new File(getFilesDir(), "wall.jpg"));
+            bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, os);
+            os.close();
+            if (rootView != null) rootView.setBackgroundDrawable(appBg());
+            toast("壁纸已更换");
+        } catch (Exception e) {
+            toast("设置壁纸失败：" + e.getMessage());
+        }
+    }
+
+    private void loadNewSongs() {
+        toast("正在拉取今日新歌…");
+        new Thread(new Runnable() {
+            public void run() {
+                final List<Track> got = new ArrayList<>();
+                try {
+                    String body = httpGetText("https://music.163.com/api/playlist/detail?id=3779629",
+                            "https://music.163.com/");
+                    JSONObject res = new JSONObject(body).optJSONObject("result");
+                    JSONArray arr = res == null ? null : res.optJSONArray("tracks");
+                    for (int i = 0; arr != null && i < arr.length() && i < 80; i++) {
+                        JSONObject o = arr.getJSONObject(i);
+                        Track t = new Track();
+                        t.online = true;
+                        t.source = "wy";
+                        t.songmid = o.optString("id", "");
+                        t.title = o.optString("name", "");
+                        JSONArray ar = o.optJSONArray("artists");
+                        if (ar != null && ar.length() > 0) t.artist = ar.getJSONObject(0).optString("name", "");
+                        JSONObject al = o.optJSONObject("album");
+                        if (al != null) {
+                            t.album = al.optString("name", "");
+                            t.pic = al.optString("picUrl", "");
+                        }
+                        long dt = o.optLong("duration", 0L);
+                        if (dt > 0L) {
+                            int sec = (int) (dt / 1000L);
+                            t.interval = String.format("%02d:%02d", sec / 60, sec % 60);
+                        }
+                        if (t.title.length() > 0 && t.songmid.length() > 0) got.add(t);
+                    }
+                } catch (Throwable ignored) {
+                }
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (got.isEmpty()) {
+                            toast("拉取失败，稍后再试一次");
+                            return;
+                        }
+                        cur = -1;
+                        tracks.clear();
+                        tracks.addAll(got);
+                        refresh();
+                        updateStatus();
+                        toast("今日新歌 " + got.size() + " 首，点一首就能听");
+                    }
+                });
+            }
+        }).start();
     }
 
     private int dp(int x) {
@@ -1177,6 +1364,10 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (res != RESULT_OK || data == null || data.getData() == null) return;
+        if (req == REQ_WALL) {
+            importWall(data.getData());
+            return;
+        }
         if (req == REQ_SRC) {
             importSource(data.getData());
         } else if (req == REQ_LIST) {
