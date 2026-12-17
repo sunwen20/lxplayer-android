@@ -1,0 +1,309 @@
+diff --git a/app/src/main/java/com/local/lxplayer/NowPlayingActivity.java b/app/src/main/java/com/local/lxplayer/NowPlayingActivity.java
+index ee8e95a..d4fab6c 100644
+--- a/app/src/main/java/com/local/lxplayer/NowPlayingActivity.java
++++ b/app/src/main/java/com/local/lxplayer/NowPlayingActivity.java
+@@ -3,0 +4 @@ import android.app.Activity;
++import android.content.res.ColorStateList;
+@@ -18 +18,0 @@ import android.view.ViewGroup;
+-import android.widget.Button;
+@@ -34,0 +35,7 @@ public class NowPlayingActivity extends Activity {
++    private static final int C_TEXT = 0xFFF2F5FF;
++    private static final int C_SUB = 0xFF98A2C4;
++    private static final int C_DIM = 0xFF737E9E;
++    private static final int C_ACCENT_A = 0xFFFF5F7E;
++    private static final int C_ACCENT_B = 0xFF8A5CF6;
++    private static final int C_HI = 0xFFFF6B85;
++
+@@ -42 +49,2 @@ public class NowPlayingActivity extends Activity {
+-    private Button playBtn;
++    private TextView timeNowV;
++    private TextView playBtn;
+@@ -89,11 +97,8 @@ public class NowPlayingActivity extends Activity {
+-    private Button circleIcon(String glyph, View.OnClickListener l) {
+-        Button b = new Button(this);
+-        b.setText(glyph);
+-        b.setAllCaps(false);
+-        b.setTextColor(Color.rgb(234, 240, 253));
+-        b.setTextSize(17);
+-        b.setPadding(0, 0, 0, dp(3));
+-        b.setMinWidth(0);
+-        b.setMinimumWidth(0);
+-        b.setMinHeight(0);
+-        b.setMinimumHeight(0);
++    /** 玻璃质感圆形按钮（返回 / 上一首 / 下一首）。 */
++    private TextView glassKey(String glyph, int size, int textSize) {
++        TextView t = new TextView(this);
++        t.setText(glyph);
++        t.setTextColor(C_TEXT);
++        t.setTextSize(textSize);
++        t.setGravity(Gravity.CENTER);
++        t.setIncludeFontPadding(false);
+@@ -103,4 +108,25 @@ public class NowPlayingActivity extends Activity {
+-        g.setStroke(dp(1), 0x33FFFFFF);
+-        b.setBackground(g);
+-        b.setOnClickListener(l);
+-        return b;
++        g.setStroke(dp(1), 0x2EFFFFFF);
++        t.setBackground(g);
++        t.setClickable(true);
++        t.setFocusable(true);
++        t.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
++        return t;
++    }
++
++    /** 主播放键：渐变实心圆 + 柔和外光。 */
++    private TextView playKey(int size) {
++        TextView t = new TextView(this);
++        t.setTextColor(Color.WHITE);
++        t.setTextSize(26);
++        t.setGravity(Gravity.CENTER);
++        t.setIncludeFontPadding(false);
++        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
++                new int[]{C_ACCENT_A, C_ACCENT_B});
++        g.setShape(GradientDrawable.OVAL);
++        g.setStroke(dp(1), 0x40FFFFFF);
++        t.setBackground(g);
++        t.setElevation(dp(10));
++        t.setClickable(true);
++        t.setFocusable(true);
++        t.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
++        return t;
+@@ -113 +139 @@ public class NowPlayingActivity extends Activity {
+-                new int[]{0xFF080B16, 0xFF141033, 0xFF2A1230});
++                new int[]{0xFF070A14, 0xFF120F2B, 0xFF23102C});
+@@ -115 +141 @@ public class NowPlayingActivity extends Activity {
+-        root.setPadding(dp(22), dp(14), dp(22), dp(16));
++        root.setPadding(dp(24), dp(12), dp(24), dp(18));
+@@ -116,0 +143 @@ public class NowPlayingActivity extends Activity {
++        // ---------- 顶栏 ----------
+@@ -120 +147,4 @@ public class NowPlayingActivity extends Activity {
+-        Button back = circleIcon("▾", new View.OnClickListener() {
++
++        TextView back = glassKey("⌄", 44, 24);
++        back.setPadding(0, 0, 0, dp(6));
++        back.setOnClickListener(new View.OnClickListener() {
+@@ -123 +153,2 @@ public class NowPlayingActivity extends Activity {
+-        top.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
++        top.addView(back);
++
+@@ -126 +157 @@ public class NowPlayingActivity extends Activity {
+-        cap.setTextColor(Color.rgb(150, 160, 190));
++        cap.setTextColor(C_SUB);
+@@ -128 +159 @@ public class NowPlayingActivity extends Activity {
+-        cap.setLetterSpacing(0.18f);
++        cap.setLetterSpacing(0.22f);
+@@ -130,0 +162 @@ public class NowPlayingActivity extends Activity {
++
+@@ -132 +164 @@ public class NowPlayingActivity extends Activity {
+-        top.addView(gapR, new LinearLayout.LayoutParams(dp(42), dp(42)));
++        top.addView(gapR, new LinearLayout.LayoutParams(dp(44), dp(44)));
+@@ -134,0 +167 @@ public class NowPlayingActivity extends Activity {
++        // ---------- 封面 ----------
+@@ -136 +169 @@ public class NowPlayingActivity extends Activity {
+-        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(dp(270), dp(270));
++        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(dp(272), dp(272));
+@@ -138,5 +171,5 @@ public class NowPlayingActivity extends Activity {
+-        boxLp.topMargin = dp(10);
+-        GradientDrawable round = new GradientDrawable();
+-        round.setShape(GradientDrawable.RECTANGLE);
+-        round.setCornerRadius(dp(22));
+-        round.setColors(new int[]{0xFF2B2F52, 0xFF1B1F3A});
++        boxLp.topMargin = dp(14);
++        GradientDrawable round = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
++                new int[]{0xFF343A66, 0xFF1A1D36});
++        round.setCornerRadius(dp(26));
++        round.setStroke(dp(1), 0x22FFFFFF);
+@@ -144,0 +178 @@ public class NowPlayingActivity extends Activity {
++        box.setElevation(dp(14));
+@@ -148 +182,2 @@ public class NowPlayingActivity extends Activity {
+-        box.addView(coverImg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++        box.addView(coverImg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
++                ViewGroup.LayoutParams.MATCH_PARENT));
+@@ -151,2 +186,2 @@ public class NowPlayingActivity extends Activity {
+-        coverLetter.setTextColor(Color.rgb(255, 255, 255));
+-        coverLetter.setTextSize(64);
++        coverLetter.setTextColor(0x66FFFFFF);
++        coverLetter.setTextSize(76);
+@@ -155 +190,2 @@ public class NowPlayingActivity extends Activity {
+-        box.addView(coverLetter, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++        box.addView(coverLetter, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
++                ViewGroup.LayoutParams.MATCH_PARENT));
+@@ -157,0 +194 @@ public class NowPlayingActivity extends Activity {
++        // ---------- 歌名 / 歌手 ----------
+@@ -159 +196 @@ public class NowPlayingActivity extends Activity {
+-        titleV.setTextColor(Color.rgb(240, 244, 255));
++        titleV.setTextColor(C_TEXT);
+@@ -165,2 +202,3 @@ public class NowPlayingActivity extends Activity {
+-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+-        tLp.topMargin = dp(14);
++        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
++                ViewGroup.LayoutParams.WRAP_CONTENT);
++        tLp.topMargin = dp(16);
+@@ -170,2 +208,3 @@ public class NowPlayingActivity extends Activity {
+-        artistV.setTextColor(Color.rgb(140, 150, 180));
+-        artistV.setTextSize(14);
++        artistV.setTextColor(C_SUB);
++        artistV.setTextSize(13);
++        artistV.setLetterSpacing(0.04f);
+@@ -173 +212 @@ public class NowPlayingActivity extends Activity {
+-        artistV.setPadding(0, dp(4), 0, dp(6));
++        artistV.setPadding(0, dp(5), 0, dp(8));
+@@ -175,0 +215 @@ public class NowPlayingActivity extends Activity {
++        // ---------- 歌词 ----------
+@@ -178,0 +219 @@ public class NowPlayingActivity extends Activity {
++        lyricScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+@@ -181 +222 @@ public class NowPlayingActivity extends Activity {
+-        lyricBox.setPadding(0, dp(30), 0, dp(30));
++        lyricBox.setPadding(0, dp(26), 0, dp(26));
+@@ -185,3 +226 @@ public class NowPlayingActivity extends Activity {
+-        LinearLayout timeRow = new LinearLayout(this);
+-        timeRow.setOrientation(LinearLayout.HORIZONTAL);
+-        timeRow.setGravity(Gravity.CENTER_VERTICAL);
++        // ---------- 进度 ----------
+@@ -189,0 +229,5 @@ public class NowPlayingActivity extends Activity {
++        progress.setMax(1000);
++        progress.setProgressTintList(ColorStateList.valueOf(C_ACCENT_A));
++        progress.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
++        progress.setThumbTintList(ColorStateList.valueOf(0xFFFFFFFF));
++        progress.setSplitTrack(false);
+@@ -194 +238 @@ public class NowPlayingActivity extends Activity {
+-                    if (a != null && a.durNow() > 0) timeV.setText(fmt(p) + " / " + fmt(a.durNow()));
++                    if (a != null && a.durNow() > 0) timeNowV.setText(fmt(p));
+@@ -198 +242,5 @@ public class NowPlayingActivity extends Activity {
+-            public void onStopTrackingTouch(SeekBar s) { dragging = false; MainActivity a = MainActivity.inst; if (a != null) a.uiSeek(s.getProgress()); }
++            public void onStopTrackingTouch(SeekBar s) {
++                dragging = false;
++                MainActivity a = MainActivity.inst;
++                if (a != null) a.uiSeek(s.getProgress());
++            }
+@@ -200 +248,10 @@ public class NowPlayingActivity extends Activity {
+-        timeRow.addView(progress, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
++        root.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)));
++
++        LinearLayout timeRow = new LinearLayout(this);
++        timeRow.setOrientation(LinearLayout.HORIZONTAL);
++        timeRow.setPadding(dp(4), 0, dp(4), 0);
++        timeNowV = new TextView(this);
++        timeNowV.setText("00:00");
++        timeNowV.setTextColor(C_DIM);
++        timeNowV.setTextSize(11);
++        timeRow.addView(timeNowV, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+@@ -202,5 +259,5 @@ public class NowPlayingActivity extends Activity {
+-        timeV.setTextColor(Color.rgb(140, 150, 180));
+-        timeV.setTextSize(12);
+-        timeV.setText("00:00 / 00:00");
+-        timeV.setPadding(dp(10), 0, 0, 0);
+-        timeRow.addView(timeV);
++        timeV.setText("00:00");
++        timeV.setTextColor(C_DIM);
++        timeV.setTextSize(11);
++        timeV.setGravity(Gravity.RIGHT);
++        timeRow.addView(timeV, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+@@ -208,0 +266 @@ public class NowPlayingActivity extends Activity {
++        // ---------- 控制区：上一首 / 播放 / 下一首 ----------
+@@ -211,3 +269,5 @@ public class NowPlayingActivity extends Activity {
+-        ctl.setGravity(Gravity.CENTER_VERTICAL);
+-        ctl.setPadding(0, dp(6), 0, 0);
+-        ctl.addView(btn("\u4e0a\u4e00\u9996", new View.OnClickListener() {
++        ctl.setGravity(Gravity.CENTER);
++        ctl.setPadding(0, dp(12), 0, dp(2));
++
++        TextView prev = glassKey("⏮", 56, 20);
++        prev.setOnClickListener(new View.OnClickListener() {
+@@ -215,2 +275,7 @@ public class NowPlayingActivity extends Activity {
+-        }), new LinearLayout.LayoutParams(0, dp(54), 1f));
+-        playBtn = btn("\u25b6  \u64ad\u653e", new View.OnClickListener() {
++        });
++        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(dp(56), dp(56));
++        prevLp.rightMargin = dp(30);
++        ctl.addView(prev, prevLp);
++
++        playBtn = playKey(78);
++        playBtn.setOnClickListener(new View.OnClickListener() {
+@@ -219,6 +284,4 @@ public class NowPlayingActivity extends Activity {
+-        playBtn.setTextSize(15);
+-        LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, dp(54), 1.5f);
+-        pb.leftMargin = dp(10);
+-        pb.rightMargin = dp(10);
+-        ctl.addView(playBtn, pb);
+-        ctl.addView(btn("\u4e0b\u4e00\u9996", new View.OnClickListener() {
++        ctl.addView(playBtn, new LinearLayout.LayoutParams(dp(78), dp(78)));
++
++        TextView next = glassKey("⏭", 56, 20);
++        next.setOnClickListener(new View.OnClickListener() {
+@@ -226,2 +289,4 @@ public class NowPlayingActivity extends Activity {
+-        }), new LinearLayout.LayoutParams(0, dp(54), 1f));
+-        root.addView(ctl);
++        });
++        LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(dp(56), dp(56));
++        nextLp.leftMargin = dp(30);
++        ctl.addView(next, nextLp);
+@@ -228,0 +294 @@ public class NowPlayingActivity extends Activity {
++        root.addView(ctl);
+@@ -232,9 +297,0 @@ public class NowPlayingActivity extends Activity {
+-    private Button btn(String t, View.OnClickListener l) {
+-        Button b = new Button(this);
+-        b.setText(t);
+-        b.setTextSize(14);
+-        b.setAllCaps(false);
+-        b.setOnClickListener(l);
+-        return b;
+-    }
+-
+@@ -255 +312 @@ public class NowPlayingActivity extends Activity {
+-            titleV.setText("\u672a\u64ad\u653e");
++            titleV.setText("未播放");
+@@ -257,2 +314,3 @@ public class NowPlayingActivity extends Activity {
+-            coverLetter.setText("\u266a");
+-            timeV.setText("00:00 / 00:00");
++            coverLetter.setText("♪");
++            timeV.setText("00:00");
++            timeNowV.setText("00:00");
+@@ -267 +325 @@ public class NowPlayingActivity extends Activity {
+-                who = t.online ? "\u5728\u7ebf" : "\u672c\u5730";
++                who = t.online ? "在线" : "本地";
+@@ -274 +332 @@ public class NowPlayingActivity extends Activity {
+-        playBtn.setText(a.isPlayingNow() ? "\u23f8  \u6682\u505c" : "\u25b6  \u64ad\u653e");
++        playBtn.setText(a.isPlayingNow() ? "⏸" : "▶");
+@@ -281 +339,2 @@ public class NowPlayingActivity extends Activity {
+-                timeV.setText(fmt(pos) + " / " + fmt(dur));
++                timeNowV.setText(fmt(pos));
++                timeV.setText(fmt(dur));
+@@ -284 +343 @@ public class NowPlayingActivity extends Activity {
+-            timeV.setText("\u89e3\u6790\u4e2d\u2026");
++            timeV.setText("解析中…");
+@@ -314,3 +373,3 @@ public class NowPlayingActivity extends Activity {
+-            e.setText("\u6682\u65e0\u6b4c\u8bcd\uff08\u5728\u7ebf\u6b4c\u6709\u6b4c\u8bcd\u65f6\u4f1a\u81ea\u52a8\u52a0\u8f7d\uff09");
+-            e.setTextColor(Color.rgb(110, 120, 150));
+-            e.setTextSize(14);
++            e.setText("正在找歌词…（本地没有会自动在线匹配）");
++            e.setTextColor(C_DIM);
++            e.setTextSize(13);
+@@ -318 +377 @@ public class NowPlayingActivity extends Activity {
+-            e.setPadding(0, dp(40), 0, dp(40));
++            e.setPadding(0, dp(46), 0, dp(46));
+@@ -324,2 +383,2 @@ public class NowPlayingActivity extends Activity {
+-            v.setText(tx.get(i).length() == 0 ? "\u266a" : tx.get(i));
+-            v.setTextColor(Color.rgb(120, 130, 160));
++            v.setText(tx.get(i).length() == 0 ? "♪" : tx.get(i));
++            v.setTextColor(0xFFC7CEE6);
+@@ -328,2 +387,3 @@ public class NowPlayingActivity extends Activity {
+-            v.setPadding(dp(6), dp(9), dp(6), dp(9));
+-            lyricBox.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++            v.setPadding(dp(8), dp(10), dp(8), dp(10));
++            lyricBox.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
++                    ViewGroup.LayoutParams.WRAP_CONTENT));
+@@ -338,2 +398,2 @@ public class NowPlayingActivity extends Activity {
+-                v.setTextColor(Color.rgb(255, 88, 108));
+-                v.setTextSize(19);
++                v.setTextColor(C_HI);
++                v.setTextSize(20);
+@@ -343 +403 @@ public class NowPlayingActivity extends Activity {
+-                v.setTextColor(Color.rgb(196, 204, 230));
++                v.setTextColor(0xFFC7CEE6);
+@@ -346 +406 @@ public class NowPlayingActivity extends Activity {
+-                v.setAlpha(0.9f);
++                v.setAlpha(i < idx ? 0.55f : 0.92f);
+@@ -365 +425 @@ public class NowPlayingActivity extends Activity {
+-        coverLetter.setText(name.length() == 0 ? "\u266a" : name.substring(0, 1).toUpperCase());
++        coverLetter.setText(name.length() == 0 ? "♪" : name.substring(0, 1).toUpperCase());
