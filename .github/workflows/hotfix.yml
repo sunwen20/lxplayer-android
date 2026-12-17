@@ -1,5 +1,5 @@
 name: hotfix
-# build only, no CDN patch step (b4)
+# build only, no CDN patch step (b7: v3.0 via patch parts)
 
 on:
   push:
@@ -16,6 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Apply v3.0 patches
+        run: |
+          git apply -v --unidiff-zero tools/v30_1.patch
+          git apply -v --unidiff-zero tools/v30_2.patch
+          git apply -v --unidiff-zero tools/v30_3.patch
+          echo "--- sanity ---"
+          grep -c "loadLocalLrcOrMatch" app/src/main/java/com/local/lxplayer/MainActivity.java
+          grep -c "convertSource" app/src/main/java/com/local/lxplayer/MainActivity.java
+          grep -c "glassKey" app/src/main/java/com/local/lxplayer/NowPlayingActivity.java
+          grep -c "BootReceiver" app/src/main/AndroidManifest.xml
+
       - name: Apply audio focus patch
         run: python3 tools/patch_focus.py
 
@@ -24,7 +35,7 @@ jobs:
           git config user.email "ci@local"
           git config user.name "ci"
           git add -A
-          git commit -m "ci: apply audio focus [skip ci]" || true
+          git commit -m "ci: apply v3.0 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
