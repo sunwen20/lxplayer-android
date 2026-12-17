@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         inst = this;
         setContentView(buildUi());
+        autoNewDay();
         String p = getSharedPreferences(PREFS, MODE_PRIVATE).getString("src", null);
         if (p != null && new File(p).exists()) {
             engineName = new File(p).getName();
@@ -407,6 +408,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String todayStamp() {
+        return new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA)
+                .format(new java.util.Date());
+    }
+
+    private void autoNewDay() {
+        final String today = todayStamp();
+        String last = getSharedPreferences(PREFS, MODE_PRIVATE).getString("newday", "");
+        if (today.equals(last)) return;
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                if (tracks.isEmpty()) loadNewSongs();
+            }
+        }, 1200);
+    }
+
     private void loadNewSongs() {
         toast("正在拉取今日新歌…");
         new Thread(new Runnable() {
@@ -436,6 +453,7 @@ public class MainActivity extends Activity {
                             int sec = (int) (dt / 1000L);
                             t.interval = String.format("%02d:%02d", sec / 60, sec % 60);
                         }
+                        if (o.optInt("fee", 0) == 1) continue;
                         if (t.title.length() > 0 && t.songmid.length() > 0) got.add(t);
                     }
                 } catch (Throwable ignored) {
@@ -451,6 +469,8 @@ public class MainActivity extends Activity {
                         tracks.addAll(got);
                         refresh();
                         updateStatus();
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putString("newday", todayStamp()).apply();
                         toast("今日新歌 " + got.size() + " 首，点一首就能听");
                     }
                 });
@@ -975,7 +995,28 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private String wyFree(String mid) {
+        try {
+            HttpURLConnection c = (HttpURLConnection)
+                    new URL("https://music.163.com/song/media/outer/url?id=" + mid + ".mp3").openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0");
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            int code = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            c.disconnect();
+            if (code >= 300 && code < 400 && loc != null && loc.length() > 10) return loc;
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private String resolve(Track t) throws Exception {
+        if ("wy".equals(t.source)) {
+            String wu = wyFree(t.songmid);
+            if (wu != null) return wu;
+        }
         String sp = getSharedPreferences(PREFS, MODE_PRIVATE).getString("src", null);
         if (sp == null || !new File(sp).exists()) {
             if (directOn()) {
