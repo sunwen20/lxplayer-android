@@ -1,5 +1,5 @@
 name: hotfix
-# build only, no CDN patch step (b8: v3.0, guarded patches)
+# build only, no CDN patch step (b9: v3.1 car control)
 
 on:
   push:
@@ -26,11 +26,19 @@ jobs:
           if grep -q "sc.keySet()" app/src/main/java/com/local/lxplayer/MainActivity.java; then
             git apply -v --unidiff-zero tools/v30_4.patch
           fi
-          echo "--- sanity ---"
+          echo "--- sanity 3.0 ---"
           grep -q loadLocalLrcOrMatch app/src/main/java/com/local/lxplayer/MainActivity.java && echo ok_lyric
           grep -q "sc.keys()" app/src/main/java/com/local/lxplayer/MainActivity.java && echo ok_keys
           grep -q glassKey app/src/main/java/com/local/lxplayer/NowPlayingActivity.java && echo ok_ui
           grep -q BootReceiver app/src/main/AndroidManifest.xml && echo ok_boot
+
+      - name: Apply v3.1 car patch
+        run: |
+          if ! grep -q CarControl app/src/main/java/com/local/lxplayer/MainActivity.java; then
+            git apply -v --unidiff-zero tools/v31.patch
+          fi
+          grep -q sCarYield app/src/main/java/com/local/lxplayer/MainActivity.java && echo ok_car
+          grep -q MediaSession app/src/main/java/com/local/lxplayer/CarControl.java && echo ok_session
 
       - name: Apply audio focus patch
         run: python3 tools/patch_focus.py
@@ -40,7 +48,7 @@ jobs:
           git config user.email "ci@local"
           git config user.name "ci"
           git add -A
-          git commit -m "ci: apply v3.0 [skip ci]" || true
+          git commit -m "ci: apply v3.1 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
