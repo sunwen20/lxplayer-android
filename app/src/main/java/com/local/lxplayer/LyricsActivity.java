@@ -11,6 +11,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -31,6 +33,8 @@ public class LyricsActivity extends Activity {
     private String key = "";
     private int size = -1;
     private int hi = -1;
+    private ImageView cover;
+    private String coverKey = "";
 
     private final Runnable tick = new Runnable() {
         public void run() {
@@ -80,19 +84,19 @@ public class LyricsActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = btn("\u23f7  \u6536\u8d77", new View.OnClickListener() {
+        Button back = circleIcon("▾", new View.OnClickListener() {
             public void onClick(View v) { finish(); }
         });
-        top.addView(back);
+        top.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
         TextView cap = new TextView(this);
-        cap.setText("\u6b4c\u8bcd");
+        cap.setText("歌词");
         cap.setTextColor(Color.rgb(150, 160, 190));
-        cap.setTextSize(13);
+        cap.setTextSize(12);
+        cap.setLetterSpacing(0.18f);
         cap.setGravity(Gravity.CENTER);
         top.addView(cap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView sp = new TextView(this);
-        sp.setWidth(dp(76));
-        top.addView(sp);
+        View gapR = new View(this);
+        top.addView(gapR, new LinearLayout.LayoutParams(dp(42), dp(42)));
         root.addView(top);
 
         titleV = new TextView(this);
@@ -104,6 +108,20 @@ public class LyricsActivity extends Activity {
         titleV.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titleV.setPadding(0, dp(8), 0, 0);
         root.addView(titleV, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout cbox = new FrameLayout(this);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(132), dp(132));
+        clp.gravity = Gravity.CENTER_HORIZONTAL;
+        clp.topMargin = dp(12);
+        GradientDrawable cbg = new GradientDrawable();
+        cbg.setCornerRadius(dp(22));
+        cbg.setColors(new int[]{0xFF2B2F52, 0xFF1B1F3A});
+        cbox.setBackground(cbg);
+        cbox.setClipToOutline(true);
+        cover = new ImageView(this);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cbox.addView(cover, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(cbox, clp);
 
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
@@ -123,23 +141,23 @@ public class LyricsActivity extends Activity {
                 MainActivity a = MainActivity.inst;
                 if (a != null) a.uiPrev();
             }
-        }), new LinearLayout.LayoutParams(dp(56), dp(56)));
+        }), new LinearLayout.LayoutParams(dp(64), dp(64)));
         playBtn = iconBtn("▶", true, new View.OnClickListener() {
             public void onClick(View v) {
                 MainActivity a = MainActivity.inst;
                 if (a != null) a.uiToggle();
             }
         });
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(78), dp(78));
-        pl.leftMargin = dp(34);
-        pl.rightMargin = dp(34);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(88), dp(88));
+        pl.leftMargin = dp(52);
+        pl.rightMargin = dp(52);
         row.addView(playBtn, pl);
         row.addView(iconBtn("⏭", false, new View.OnClickListener() {
             public void onClick(View v) {
                 MainActivity a = MainActivity.inst;
                 if (a != null) a.uiNext();
             }
-        }), new LinearLayout.LayoutParams(dp(56), dp(56)));
+        }), new LinearLayout.LayoutParams(dp(64), dp(64)));
         root.addView(row);
 
         timeV = new TextView(this);
@@ -150,6 +168,71 @@ public class LyricsActivity extends Activity {
         root.addView(timeV);
 
         return root;
+    }
+
+    private Button circleIcon(String glyph, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(glyph);
+        b.setAllCaps(false);
+        b.setTextColor(Color.rgb(234, 240, 253));
+        b.setTextSize(17);
+        b.setPadding(0, 0, 0, dp(3));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(0x1FFFFFFF);
+        g.setStroke(dp(1), 0x33FFFFFF);
+        b.setBackground(g);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private void loadCover(final Track t) {
+        if (t == null) return;
+        String k = t.display() + "#" + (t.pic == null ? "" : t.pic);
+        if (k.equals(coverKey)) return;
+        coverKey = k;
+        if (cover != null) cover.setImageDrawable(null);
+        new Thread(new Runnable() {
+            public void run() {
+                final android.graphics.Bitmap bm = coverBitmap(t);
+                if (bm == null) return;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (cover != null) cover.setImageBitmap(bm);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private android.graphics.Bitmap coverBitmap(Track t) {
+        try {
+            if (t.pic != null && t.pic.length() > 10) {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                        new java.net.URL(t.pic).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0");
+                java.io.InputStream is = c.getInputStream();
+                android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(is);
+                is.close();
+                c.disconnect();
+                if (bm != null) return bm;
+            }
+            if (!t.online && t.songmid != null && t.songmid.length() > 0) {
+                android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+                r.setDataSource(LyricsActivity.this, android.net.Uri.parse(t.songmid));
+                byte[] b = r.getEmbeddedPicture();
+                r.release();
+                if (b != null) return android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private Button iconBtn(String glyph, boolean main, View.OnClickListener l) {
@@ -196,6 +279,7 @@ public class LyricsActivity extends Activity {
             String who = t.artist == null ? "" : t.artist;
             titleV.setText(who.length() == 0 ? t.title : t.title + "  \u00b7  " + who);
             hi = -1;
+            loadCover(t);
         }
         List<Long> ts = a.lrcTimes();
         List<String> tx = a.lrcLines();

@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
     private MediaPlayer mp;
     private Equalizer eq;
     private int cur = -1;
+    private int playGen = 0;
+    private final List<MediaPlayer> liveMps = new ArrayList<>();
     private LxEngine engine;
     private String engineName = "\u672a\u5bfc\u5165\u97f3\u6e90";
     private String quality = "320k";
@@ -908,10 +910,11 @@ public class MainActivity extends Activity {
     private void play(int i) {
         if (i < 0 || i >= tracks.size()) return;
         cur = i;
+        final int gen = ++playGen;
         Track t = tracks.get(i);
         updateStatus();
         if (t.online) {
-            playOnline(t);
+            playOnline(t, gen);
         } else {
             startUri(Uri.parse(t.songmid), t);
         }
@@ -921,9 +924,11 @@ public class MainActivity extends Activity {
         stopPlayer();
         try {
             mp = new MediaPlayer();
+            liveMps.add(mp);
             mp.setDataSource(this, uri);
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 public void onPrepared(MediaPlayer m) {
+                    if (m != mp) return;
                     attachEq();
                     m.start();
                     playBtn.setText("\u23f8  \u6682\u505c");
@@ -949,9 +954,11 @@ public class MainActivity extends Activity {
         stopPlayer();
         try {
             mp = new MediaPlayer();
+            liveMps.add(mp);
             mp.setDataSource(url);
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 public void onPrepared(MediaPlayer m) {
+                    if (m != mp) return;
                     attachEq();
                     m.start();
                     playBtn.setText("\u23f8  \u6682\u505c");
@@ -973,19 +980,25 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void playOnline(final Track t) {
-        toast("\u89e3\u6790\u4e2d\uff1a" + t.title);
+    private void playOnline(final Track t, final int gen) {
+        toast("解析中：" + t.title);
         loadOnlineLrc(t);
         new Thread(new Runnable() {
             public void run() {
                 try {
                     final String url = resolve(t);
                     ui.post(new Runnable() {
-                        public void run() { startUrl(url, t); }
+                        public void run() {
+                            if (gen != playGen) return;
+                            startUrl(url, t);
+                        }
                     });
                 } catch (final Exception e) {
                     ui.post(new Runnable() {
-                        public void run() { toast("\u89e3\u6790\u5931\u8d25\uff1a" + e.getMessage()); }
+                        public void run() {
+                            if (gen != playGen) return;
+                            toast("解析失败：" + e.getMessage());
+                        }
                     });
                 }
             }
@@ -1009,7 +1022,7 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    private String resolve(Track t) throws Exception {
+    private synchronized String resolve(Track t) throws Exception {
         if ("wy".equals(t.source)) {
             String wu = wyFree(t.songmid);
             if (wu != null) return wu;
@@ -1057,25 +1070,20 @@ public class MainActivity extends Activity {
     }
 
     private void stopPlayer() {
-        if (mp != null) {
-            try {
-                mp.stop();
-            } catch (Exception ignored) {
-            }
-            try {
-                mp.release();
-            } catch (Exception ignored) {
-            }
-            mp = null;
+        List<MediaPlayer> all = new ArrayList<>(liveMps);
+        liveMps.clear();
+        if (mp != null && !all.contains(mp)) all.add(mp);
+        mp = null;
+        for (int i = 0; i < all.size(); i++) {
+            MediaPlayer p = all.get(i);
+            try { p.stop(); } catch (Throwable ignored) {}
+            try { p.release(); } catch (Throwable ignored) {}
         }
         if (eq != null) {
-            try {
-                eq.release();
-            } catch (Exception ignored) {
-            }
+            try { eq.release(); } catch (Exception ignored) {}
             eq = null;
         }
-        if (playBtn != null) playBtn.setText("\u25b6  \u64ad\u653e");
+        if (playBtn != null) playBtn.setText("▶  播放");
         lrcCur = -2;
     }
 

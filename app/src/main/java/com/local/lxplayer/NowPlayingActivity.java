@@ -76,6 +76,26 @@ public class NowPlayingActivity extends Activity {
         return (int) (x * getResources().getDisplayMetrics().density);
     }
 
+    private Button circleIcon(String glyph, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(glyph);
+        b.setAllCaps(false);
+        b.setTextColor(Color.rgb(234, 240, 253));
+        b.setTextSize(17);
+        b.setPadding(0, 0, 0, dp(3));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(0x1FFFFFFF);
+        g.setStroke(dp(1), 0x33FFFFFF);
+        b.setBackground(g);
+        b.setOnClickListener(l);
+        return b;
+    }
+
     private View buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -87,21 +107,19 @@ public class NowPlayingActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = btn("\u2b07  \u6536\u8d77", new View.OnClickListener() {
+        Button back = circleIcon("▾", new View.OnClickListener() {
             public void onClick(View v) { finish(); }
         });
-        back.setTextSize(14);
-        top.addView(back);
+        top.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
         TextView cap = new TextView(this);
-        cap.setText("\u6b63\u5728\u64ad\u653e");
+        cap.setText("正在播放");
         cap.setTextColor(Color.rgb(150, 160, 190));
-        cap.setTextSize(13);
+        cap.setTextSize(12);
+        cap.setLetterSpacing(0.18f);
         cap.setGravity(Gravity.CENTER);
         top.addView(cap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView sp = new TextView(this);
-        sp.setText("");
-        sp.setWidth(dp(76));
-        top.addView(sp);
+        View gapR = new View(this);
+        top.addView(gapR, new LinearLayout.LayoutParams(dp(42), dp(42)));
         root.addView(top);
 
         FrameLayout box = new FrameLayout(this);
