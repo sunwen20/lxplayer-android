@@ -1,5 +1,5 @@
 name: hotfix
-# build only, no CDN patch step (b2)
+# build only, no CDN patch step (b3)
 
 on:
   push:
