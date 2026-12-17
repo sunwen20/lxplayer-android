@@ -27,74 +27,29 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:mergeDebugShaders
+> Task :app:processDebugManifestForPackage
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:processDebugJavaRes NO-SOURCE
-> Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugJavaResource
 > Task :app:mergeDebugStartupProfile
 > Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugNativeLibs
 > Task :app:processDebugResources
-> Task :app:mergeExtDexDebug
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeDebugJavaResource
 
 > Task :app:compileDebugJavaWithJavac
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/LxEngine.java:25: error: cyclic inheritance involving LxEngine
-public class LxEngine implements LxEngine.Bridge {
-       ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/LxEngine.java:36: error: modifier private,static not allowed here
-    private static final String TAG = "LXE";
-                                ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/LxEngine.java:38: error: modifier private not allowed here
-    private final QuickJs js;
-                          ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/LxEngine.java:39: error: modifier private not allowed here
-    private String initedJson = "";
-                   ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/LxEngine.java:75: error: modifier private,static not allowed here
-    private static final String PRELUDE = String.join("\n",
-                                ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/SearchApi.java:53: error: cannot infer type arguments for ArrayList<>
-        List<Track> out = new ArrayList<>();
-                          ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/SearchApi.java:71: error: cannot infer type arguments for ArrayList<>
-        List<Track> out = new ArrayList<>();
-                          ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/SearchApi.java:91: error: cannot infer type arguments for ArrayList<>
-        List<Track> out = new ArrayList<>();
-                          ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/SearchApi.java:119: error: cannot infer type arguments for ArrayList<>
-        List<Track> out = new ArrayList<>();
-                          ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/SearchApi.java:144: error: cannot infer type arguments for ArrayList<>
-        List<Track> all = new ArrayList<>();
-                          ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:62: error: cannot infer type arguments for ArrayList<>
-    private final List<Track> tracks = new ArrayList<>();
-                                       ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:82: error: cannot infer type arguments for ArrayList<>
-    private final List<Long> lrcTs = new ArrayList<>();
-                                     ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:83: error: cannot infer type arguments for ArrayList<>
-    private final List<String> lrcTx = new ArrayList<>();
-                                       ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:165: error: cannot infer type arguments for ArrayAdapter<>
-        ArrayAdapter<String> qa = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
-                                  ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:189: error: cannot infer type arguments for ArrayAdapter<>
-        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<String>());
-                  ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:447: error: <anonymous com.local.lxplayer.MainActivity$20> is not abstract and does not override abstract method equals(Object) in Comparator
-            Arrays.sort(fs, new Comparator<File>() {
-                                                   ^
-/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:531: error: cannot infer type arguments for ArrayList<>
-        List<String> s = new ArrayList<>();
-                         ^
-17 errors
+/home/runner/work/lxplayer-android/lxplayer-android/app/src/main/java/com/local/lxplayer/MainActivity.java:1832: error: cannot find symbol
+                            if (sc != null && sc.length() > 0) platforms = sc.keySet().toString();
+                                                                             ^
+  symbol:   method keySet()
+  location: variable sc of type JSONObject
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+1 error
 
 > Task :app:compileDebugJavaWithJavac FAILED
 
@@ -300,5 +255,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 35s
-26 actionable tasks: 26 executed
+BUILD FAILED in 32s
+25 actionable tasks: 25 executed
