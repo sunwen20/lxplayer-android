@@ -15,18 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply patch v13
+      - name: Apply patch v14
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/PzWL3lBhWG" -o /tmp/patch_v13.py
-          python3 /tmp/patch_v13.py .
-          ls -l app/src/main/java/com/local/lxplayer/
+          curl -fsSL "https://aka.doubaocdn.com/s/Jz41yRIUs4" -o /tmp/patch_v14.py
+          python3 /tmp/patch_v14.py .
 
       - name: Commit patch
         run: |
           git config user.email "ci@local"
           git config user.name "ci"
           git add -A
-          git commit -m "feat: island lyric polish v13 [skip ci]" || true
+          git commit -m "feat: island auto width v14 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
