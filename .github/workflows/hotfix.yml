@@ -15,18 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply patch v9
+      - name: Apply patch v10
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/IjFFjX6901" -o /tmp/patch_v9.py
-          wc -c /tmp/patch_v9.py
-          python3 /tmp/patch_v9.py
+          curl -fsSL "https://aka.doubaocdn.com/s/oTo65gUw0S" -o /tmp/patch_v10.py
+          wc -c /tmp/patch_v10.py
+          python3 /tmp/patch_v10.py
           grep -n "versionCode" app/build.gradle
 
       - name: Commit patch
         run: |
           git config user.email "ci@local"
           git config user.name "ci"
-          git commit -am "fix: apply patch v9 [skip ci]" || true
+          git commit -am "fix: apply patch v10 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
@@ -76,6 +76,7 @@ jobs:
           git config user.email "ci@local"
           git config user.name "ci"
           cp build.log ci.log 2>/dev/null || true
-          git add -f ci.log || true
+          cp /tmp/patch_v10.py patch_v10_dbg.py 2>/dev/null || true
+          git add -f ci.log patch_v10_dbg.py || true
           git commit -m "ci: log [skip ci]" || true
           git push || true
