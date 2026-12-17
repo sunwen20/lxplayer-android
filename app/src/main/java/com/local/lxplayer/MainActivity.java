@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     private static MediaPlayer mp;
     private Equalizer eq;
     private int cur = -1;
+    private boolean duckResume = false;
     private static int playGen = 0;
     private static final List<MediaPlayer> liveMps = new ArrayList<>();
     private LxEngine engine;
@@ -122,6 +123,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         inst = this;
+        AudioFocus.init(this);
         setContentView(buildUi());
         autoNewDay();
         String p = getSharedPreferences(PREFS, MODE_PRIVATE).getString("src", null);
@@ -985,6 +987,7 @@ public class MainActivity extends Activity {
                 public void onPrepared(MediaPlayer m) {
                     if (m != mp) return;
                     attachEq();
+                    AudioFocus.request();
                     m.start();
                     playBtn.setText("\u23f8  \u6682\u505c");
                 }
@@ -1015,6 +1018,7 @@ public class MainActivity extends Activity {
                 public void onPrepared(MediaPlayer m) {
                     if (m != mp) return;
                     attachEq();
+                    AudioFocus.request();
                     m.start();
                     playBtn.setText("\u23f8  \u6682\u505c");
                     toast("\u5f00\u64ad\uff1a" + t.title);
@@ -1125,6 +1129,7 @@ public class MainActivity extends Activity {
     }
 
     private void stopPlayer() {
+        AudioFocus.abandon();
         killAll();
         if (eq != null) {
             try { eq.release(); } catch (Exception ignored) {}
@@ -1141,14 +1146,46 @@ public class MainActivity extends Activity {
         }
         try {
             if (mp.isPlaying()) {
+                AudioFocus.abandon();
                 mp.pause();
                 playBtn.setText("\u25b6  \u7ee7\u7eed");
             } else {
+                AudioFocus.request();
                 mp.start();
                 playBtn.setText("\u23f8  \u6682\u505c");
             }
         } catch (Exception ignored) {
         }
+    }
+
+    private void focusPause() {
+        try {
+            if (mp != null && mp.isPlaying()) {
+                duckResume = true;
+                mp.pause();
+                playBtn.setText("\u25b6  \u7ee7\u7eed");
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void focusResume() {
+        if (!duckResume) return;
+        duckResume = false;
+        try {
+            if (mp != null && !mp.isPlaying()) {
+                AudioFocus.request();
+                mp.start();
+                playBtn.setText("\u23f8  \u6682\u505c");
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void sFocusPause() {
+        if (inst != null) inst.focusPause();
+    }
+
+    public static void sFocusResume() {
+        if (inst != null) inst.focusResume();
     }
 
     private void next() {
