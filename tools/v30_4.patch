@@ -1,0 +1,15 @@
+diff --git a/app/src/main/java/com/local/lxplayer/MainActivity.java b/app/src/main/java/com/local/lxplayer/MainActivity.java
+index f887f28..0223d96 100644
+--- a/app/src/main/java/com/local/lxplayer/MainActivity.java
++++ b/app/src/main/java/com/local/lxplayer/MainActivity.java
+@@ -1832 +1832,9 @@ public class MainActivity extends Activity {
+-                            if (sc != null && sc.length() > 0) platforms = sc.keySet().toString();
++                            if (sc != null && sc.length() > 0) {
++                                StringBuilder pbd = new StringBuilder();
++                                java.util.Iterator<String> kit = sc.keys();
++                                while (kit.hasNext()) {
++                                    if (pbd.length() > 0) pbd.append(", ");
++                                    pbd.append(kit.next());
++                                }
++                                platforms = pbd.toString();
++                            }
