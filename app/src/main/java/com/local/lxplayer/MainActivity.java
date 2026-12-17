@@ -343,7 +343,8 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         sv.addView(box);
-        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(280)));
+        int listH = fs.length == 0 ? dp(86) : Math.min(dp(300), fs.length * dp(48) + dp(10));
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listH));
 
         if (fs.length == 0) {
             TextView e = new TextView(this);
