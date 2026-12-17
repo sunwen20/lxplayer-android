@@ -1337,6 +1337,14 @@ public class MainActivity extends Activity {
     }
 
     public List<Long> lrcTimes() {
+        if ((lrcTs == null || lrcTs.isEmpty()) && !lrcTx.isEmpty()) {
+            List<Long> gen = new ArrayList<>();
+            int dur = durNow();
+            int n = lrcTx.size();
+            long step = dur > 5000 ? (long) (dur / (n + 1)) : 3500L;
+            for (int i = 0; i < n; i++) gen.add(i * step);
+            return gen;
+        }
         return lrcTs;
     }
 
