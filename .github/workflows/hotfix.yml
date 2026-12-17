@@ -15,18 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply patch v8
+      - name: Apply patch v9
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/9FN5S9KUNf" -o /tmp/patch_v8.py
-          wc -c /tmp/patch_v8.py
-          python3 /tmp/patch_v8.py
+          curl -fsSL "https://aka.doubaocdn.com/s/IjFFjX6901" -o /tmp/patch_v9.py
+          wc -c /tmp/patch_v9.py
+          python3 /tmp/patch_v9.py
           grep -n "versionCode" app/build.gradle
 
       - name: Commit patch
         run: |
           git config user.email "ci@local"
           git config user.name "ci"
-          git commit -am "fix: apply patch v8 [skip ci]" || true
+          git commit -am "fix: apply patch v9 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
