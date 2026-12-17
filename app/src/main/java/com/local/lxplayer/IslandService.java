@@ -21,11 +21,15 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Island lyric overlay: text width follows the lyric length, tap to expand controls. */
+/**
+ * Island lyric overlay. Service is started while the UI is still in foreground
+ * (so background-service restrictions do not apply); the window is attached only
+ * when the UI goes to background.
+ */
 public class IslandService extends Service {
 
     private static int vis = 0;
-    private static boolean running = false;
+    private static IslandService me;
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static Runnable pending;
 
@@ -36,10 +40,12 @@ public class IslandService extends Service {
     private TextView playTv;
     private LinearLayout ctl;
     private boolean expanded;
+    private boolean attached;
 
     private final Runnable tick = new Runnable() {
         public void run() {
-            if (!refreshUi()) { stopSelf(); return; }
+            if (!alive()) { stopSelf(); return; }
+            refreshUi();
             H.postDelayed(this, 400);
         }
     };
@@ -50,34 +56,35 @@ public class IslandService extends Service {
 
     public static void onUiResume(Context c) {
         vis++;
-        hide(c);
+        H.removeCallbacks(pending);
+        prepare(c);
+        if (me != null) me.detach();
     }
 
     public static void onUiPause(final Context c) {
         vis--;
         if (vis < 0) vis = 0;
         if (vis > 0) return;
-        if (pending != null) H.removeCallbacks(pending);
+        H.removeCallbacks(pending);
         pending = new Runnable() {
             public void run() {
                 if (vis > 0) return;
-                show(c);
+                prepare(c);
+                if (me != null) me.attach();
             }
         };
         H.postDelayed(pending, 700);
     }
 
-    public static void show(Context c) {
-        if (running) return;
+    public static void prepare(Context c) {
+        if (MainActivity.inst == null || !MainActivity.hasTrack()) return;
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(c)) return;
-        if (!MainActivity.hasTrack()) return;
-        try { c.startService(new Intent(c, IslandService.class)); } catch (Throwable ignored) {}
-    }
-
-    public static void hide(Context c) {
-        if (pending != null) { H.removeCallbacks(pending); pending = null; }
-        if (running) {
-            try { c.stopService(new Intent(c, IslandService.class)); } catch (Throwable ignored) {}
+        if (me != null) return;
+        try {
+            Intent i = new Intent(c, IslandService.class);
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        } catch (Throwable t) {
+            try { c.startService(new Intent(c, IslandService.class)); } catch (Throwable ignored) {}
         }
     }
 
@@ -85,19 +92,19 @@ public class IslandService extends Service {
 
     public void onCreate() {
         super.onCreate();
-        running = true;
+        me = this;
         fg();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         build();
-        try { wm.addView(root, lp()); } catch (Throwable ignored) {}
+        if (vis == 0) attach();
         H.post(tick);
     }
 
     public void onDestroy() {
-        running = false;
+        if (me == this) me = null;
         H.removeCallbacks(tick);
         H.removeCallbacks(fold);
-        try { if (wm != null && root != null) wm.removeView(root); } catch (Throwable ignored) {}
+        detach();
         super.onDestroy();
     }
 
@@ -120,6 +127,28 @@ public class IslandService extends Service {
             b.setSmallIcon(android.R.drawable.ic_media_play);
             startForeground(9, b.build());
         } catch (Throwable ignored) {}
+    }
+
+    private void attach() {
+        if (attached || wm == null || root == null) return;
+        if (!alive()) return;
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return;
+        try {
+            setExpanded(false);
+            wm.addView(root, lp());
+            attached = true;
+            if (!H.hasCallbacks(tick)) H.post(tick);
+        } catch (Throwable ignored) {}
+    }
+
+    private void detach() {
+        if (!attached || wm == null || root == null) { attached = false; return; }
+        try { wm.removeView(root); } catch (Throwable ignored) {}
+        attached = false;
+    }
+
+    private boolean alive() {
+        return MainActivity.inst != null && MainActivity.hasTrack();
     }
 
     private int dp(float v) {
@@ -229,11 +258,10 @@ public class IslandService extends Service {
 
     private void setExpanded(boolean e) {
         expanded = e;
+        if (ctl == null) return;
         ctl.setVisibility(e ? View.VISIBLE : View.GONE);
         root.setPadding(dp(34), dp(11), dp(34), dp(e ? 15 : 11));
-        lrcTv.setMaxWidth((int) (screenW() * 0.88f));
         lrcTv.setTextSize(e ? 18 : 16);
-        titleTv.setMaxWidth((int) (screenW() * 0.9f));
         H.removeCallbacks(fold);
         if (e) H.postDelayed(fold, 9000);
     }
@@ -243,18 +271,17 @@ public class IslandService extends Service {
         H.postDelayed(fold, 9000);
     }
 
-    private boolean refreshUi() {
-        if (MainActivity.inst == null || !MainActivity.hasTrack()) return false;
+    private void refreshUi() {
+        if (lrcTv == null) return;
         String l = MainActivity.sLrc();
         if (l == null) l = "";
         boolean hasLrc = l.trim().length() > 0;
         String t = MainActivity.sTitle();
-        if (lrcTv != null) lrcTv.setText(hasLrc ? l : t);
+        lrcTv.setText(hasLrc ? l : t);
         if (expanded) {
             titleTv.setText(t);
             titleTv.setVisibility(hasLrc ? View.VISIBLE : View.GONE);
             playTv.setText(MainActivity.sPlaying() ? "⏸" : "▶");
         }
-        return true;
     }
 }
