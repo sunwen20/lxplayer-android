@@ -21,7 +21,7 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** 切出界面后在屏幕顶部（灵动岛位置）显示当前歌词，点一下展开上一首 / 播放 / 下一首。 */
+/** Island lyric overlay: text width follows the lyric length, tap to expand controls. */
 public class IslandService extends Service {
 
     private static int vis = 0;
@@ -107,7 +107,7 @@ public class IslandService extends Service {
             Notification.Builder b;
             if (Build.VERSION.SDK_INT >= 26) {
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                NotificationChannel ch = new NotificationChannel(cid, "\u60ac\u6d6e\u6b4c\u8bcd",
+                NotificationChannel ch = new NotificationChannel(cid, "悬浮歌词",
                         NotificationManager.IMPORTANCE_MIN);
                 ch.setShowBadge(false);
                 nm.createNotificationChannel(ch);
@@ -115,8 +115,8 @@ public class IslandService extends Service {
             } else {
                 b = new Notification.Builder(this);
             }
-            b.setContentTitle("\u58f0\u5c7f");
-            b.setContentText("\u60ac\u6d6e\u6b4c\u8bcd\u8fd0\u884c\u4e2d");
+            b.setContentTitle("声屿");
+            b.setContentText("悬浮歌词运行中");
             b.setSmallIcon(android.R.drawable.ic_media_play);
             startForeground(9, b.build());
         } catch (Throwable ignored) {}
@@ -125,6 +125,10 @@ public class IslandService extends Service {
     private int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
                 getResources().getDisplayMetrics());
+    }
+
+    private int screenW() {
+        return getResources().getDisplayMetrics().widthPixels;
     }
 
     private int statusBar() {
@@ -147,28 +151,24 @@ public class IslandService extends Service {
     }
 
     private void build() {
-        int maxW = (int) (getResources().getDisplayMetrics().widthPixels * 0.62f);
-
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xF2151726);
-        bg.setCornerRadius(dp(32));
+        bg.setCornerRadius(dp(34));
         bg.setStroke(dp(1), 0x33FFFFFF);
         root.setBackground(bg);
-        root.setPadding(dp(20), dp(8), dp(20), dp(8));
+        root.setMinimumWidth((int) (screenW() * 0.26f));
+        root.setPadding(dp(26), dp(9), dp(26), dp(9));
         root.setElevation(dp(10));
 
         lrcTv = new TextView(this);
         lrcTv.setTextColor(0xFFE9EDF9);
-        lrcTv.setTextSize(13);
+        lrcTv.setTextSize(14);
         lrcTv.setSingleLine(true);
-        lrcTv.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
-        lrcTv.setMarqueeRepeatLimit(-1);
-        lrcTv.setHorizontallyScrolling(true);
-        lrcTv.setSelected(true);
-        lrcTv.setMaxWidth(maxW);
+        lrcTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        lrcTv.setMaxWidth((int) (screenW() * 0.82f));
         lrcTv.setGravity(Gravity.CENTER);
         lrcTv.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { setExpanded(!expanded); }
@@ -186,25 +186,25 @@ public class IslandService extends Service {
         titleTv.setTextSize(10);
         titleTv.setSingleLine(true);
         titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        titleTv.setMaxWidth(maxW);
+        titleTv.setMaxWidth((int) (screenW() * 0.9f));
         titleTv.setGravity(Gravity.CENTER);
-        titleTv.setPadding(0, dp(4), 0, 0);
+        titleTv.setPadding(0, dp(5), 0, 0);
         ctl.addView(titleTv);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
-        row.setPadding(0, dp(6), 0, dp(1));
+        row.setPadding(0, dp(7), 0, dp(1));
         ctl.addView(row);
 
-        row.addView(key("\u23ee", new View.OnClickListener() {
+        row.addView(key("⏮", new View.OnClickListener() {
             public void onClick(View v) { MainActivity.sPrev(); poke(); }
         }));
-        playTv = key("\u25b6", new View.OnClickListener() {
+        playTv = key("▶", new View.OnClickListener() {
             public void onClick(View v) { MainActivity.sToggle(); poke(); }
         });
         row.addView(playTv);
-        row.addView(key("\u23ed", new View.OnClickListener() {
+        row.addView(key("⏭", new View.OnClickListener() {
             public void onClick(View v) { MainActivity.sNext(); poke(); }
         }));
     }
@@ -220,8 +220,8 @@ public class IslandService extends Service {
         bg.setColor(0x1FFFFFFF);
         bg.setStroke(dp(1), 0x33FFFFFF);
         t.setBackground(bg);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(38), dp(38));
-        p.setMargins(dp(9), 0, dp(9), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(40), dp(40));
+        p.setMargins(dp(10), 0, dp(10), 0);
         t.setLayoutParams(p);
         t.setOnClickListener(l);
         return t;
@@ -230,11 +230,10 @@ public class IslandService extends Service {
     private void setExpanded(boolean e) {
         expanded = e;
         ctl.setVisibility(e ? View.VISIBLE : View.GONE);
-        root.setPadding(dp(20), dp(8), dp(20), dp(e ? 12 : 8));
-        int w = (int) (getResources().getDisplayMetrics().widthPixels * (e ? 0.78f : 0.62f));
-        lrcTv.setMaxWidth(w);
-        lrcTv.setTextSize(e ? 15 : 13);
-        titleTv.setMaxWidth(w);
+        root.setPadding(dp(26), dp(9), dp(26), dp(e ? 13 : 9));
+        lrcTv.setMaxWidth((int) (screenW() * (e ? 0.9f : 0.82f)));
+        lrcTv.setTextSize(e ? 16 : 14);
+        titleTv.setMaxWidth((int) (screenW() * 0.9f));
         H.removeCallbacks(fold);
         if (e) H.postDelayed(fold, 9000);
     }
@@ -252,7 +251,7 @@ public class IslandService extends Service {
         if (lrcTv != null) lrcTv.setText(l);
         if (expanded) {
             titleTv.setText(MainActivity.sTitle());
-            playTv.setText(MainActivity.sPlaying() ? "\u23f8" : "\u25b6");
+            playTv.setText(MainActivity.sPlaying() ? "⏸" : "▶");
         }
         return true;
     }
