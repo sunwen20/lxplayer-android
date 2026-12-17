@@ -235,22 +235,24 @@ public class IslandService extends Service {
         lrcTv.setTextSize(e ? 18 : 16);
         titleTv.setMaxWidth((int) (screenW() * 0.9f));
         H.removeCallbacks(fold);
-        if (e) H.postDelayed(fold, 12000);
+        if (e) H.postDelayed(fold, 9000);
     }
 
     private void poke() {
         H.removeCallbacks(fold);
-        H.postDelayed(fold, 12000);
+        H.postDelayed(fold, 9000);
     }
 
     private boolean refreshUi() {
         if (MainActivity.inst == null || !MainActivity.hasTrack()) return false;
         String l = MainActivity.sLrc();
         if (l == null) l = "";
-        if (l.length() == 0) l = MainActivity.sTitle();
-        if (lrcTv != null) lrcTv.setText(l);
+        boolean hasLrc = l.trim().length() > 0;
+        String t = MainActivity.sTitle();
+        if (lrcTv != null) lrcTv.setText(hasLrc ? l : t);
         if (expanded) {
-            titleTv.setText(MainActivity.sTitle());
+            titleTv.setText(t);
+            titleTv.setVisibility(hasLrc ? View.VISIBLE : View.GONE);
             playTv.setText(MainActivity.sPlaying() ? "⏸" : "▶");
         }
         return true;
