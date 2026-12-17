@@ -58,7 +58,7 @@ public class LxEngine implements LxBridge {
         }
         drain();
         try {
-            Object o = js.evaluate("__lx.inited");
+            Object o = js.evaluate("(typeof __lxInitedJson !== 'undefined' && __lxInitedJson) ? __lxInitedJson : __lx.inited");
             initedJson = o == null ? "" : String.valueOf(o);
         } catch (Throwable t) {
             Log.e(TAG, "inited read fail: " + t, t);

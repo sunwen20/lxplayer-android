@@ -1,6 +1,7 @@
 package com.local.lxplayer;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -15,7 +16,6 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -32,6 +32,13 @@ import java.util.List;
 /** 二级播放页：封面 + 动态歌词 + 进度 + 控制。 */
 public class NowPlayingActivity extends Activity {
 
+    private static final int C_TEXT = 0xFFF2F5FF;
+    private static final int C_SUB = 0xFF98A2C4;
+    private static final int C_DIM = 0xFF737E9E;
+    private static final int C_ACCENT_A = 0xFFFF5F7E;
+    private static final int C_ACCENT_B = 0xFF8A5CF6;
+    private static final int C_HI = 0xFFFF6B85;
+
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private ImageView coverImg;
@@ -39,7 +46,8 @@ public class NowPlayingActivity extends Activity {
     private TextView titleV;
     private TextView artistV;
     private TextView timeV;
-    private Button playBtn;
+    private TextView timeNowV;
+    private TextView playBtn;
     private SeekBar progress;
     private ScrollView lyricScroll;
     private LinearLayout lyricBox;
@@ -86,156 +94,205 @@ public class NowPlayingActivity extends Activity {
         return (int) (x * getResources().getDisplayMetrics().density);
     }
 
-    private Button circleIcon(String glyph, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(glyph);
-        b.setAllCaps(false);
-        b.setTextColor(Color.rgb(234, 240, 253));
-        b.setTextSize(17);
-        b.setPadding(0, 0, 0, dp(3));
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setMinHeight(0);
-        b.setMinimumHeight(0);
+    /** 玻璃质感圆形按钮（返回 / 上一首 / 下一首）。 */
+    private TextView glassKey(String glyph, int size, int textSize) {
+        TextView t = new TextView(this);
+        t.setText(glyph);
+        t.setTextColor(C_TEXT);
+        t.setTextSize(textSize);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         g.setColor(0x1FFFFFFF);
-        g.setStroke(dp(1), 0x33FFFFFF);
-        b.setBackground(g);
-        b.setOnClickListener(l);
-        return b;
+        g.setStroke(dp(1), 0x2EFFFFFF);
+        t.setBackground(g);
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
+        return t;
+    }
+
+    /** 主播放键：渐变实心圆 + 柔和外光。 */
+    private TextView playKey(int size) {
+        TextView t = new TextView(this);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(26);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{C_ACCENT_A, C_ACCENT_B});
+        g.setShape(GradientDrawable.OVAL);
+        g.setStroke(dp(1), 0x40FFFFFF);
+        t.setBackground(g);
+        t.setElevation(dp(10));
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
+        return t;
     }
 
     private View buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF080B16, 0xFF141033, 0xFF2A1230});
+                new int[]{0xFF070A14, 0xFF120F2B, 0xFF23102C});
         root.setBackground(bg);
-        root.setPadding(dp(22), dp(14), dp(22), dp(16));
+        root.setPadding(dp(24), dp(12), dp(24), dp(18));
 
+        // ---------- 顶栏 ----------
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = circleIcon("▾", new View.OnClickListener() {
+
+        TextView back = glassKey("⌄", 44, 24);
+        back.setPadding(0, 0, 0, dp(6));
+        back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { finish(); }
         });
-        top.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        top.addView(back);
+
         TextView cap = new TextView(this);
         cap.setText("正在播放");
-        cap.setTextColor(Color.rgb(150, 160, 190));
+        cap.setTextColor(C_SUB);
         cap.setTextSize(12);
-        cap.setLetterSpacing(0.18f);
+        cap.setLetterSpacing(0.22f);
         cap.setGravity(Gravity.CENTER);
         top.addView(cap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
         View gapR = new View(this);
-        top.addView(gapR, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        top.addView(gapR, new LinearLayout.LayoutParams(dp(44), dp(44)));
         root.addView(top);
 
+        // ---------- 封面 ----------
         FrameLayout box = new FrameLayout(this);
-        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(dp(270), dp(270));
+        LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(dp(272), dp(272));
         boxLp.gravity = Gravity.CENTER_HORIZONTAL;
-        boxLp.topMargin = dp(10);
-        GradientDrawable round = new GradientDrawable();
-        round.setShape(GradientDrawable.RECTANGLE);
-        round.setCornerRadius(dp(22));
-        round.setColors(new int[]{0xFF2B2F52, 0xFF1B1F3A});
+        boxLp.topMargin = dp(14);
+        GradientDrawable round = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF343A66, 0xFF1A1D36});
+        round.setCornerRadius(dp(26));
+        round.setStroke(dp(1), 0x22FFFFFF);
         box.setBackground(round);
         box.setClipToOutline(true);
+        box.setElevation(dp(14));
 
         coverImg = new ImageView(this);
         coverImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        box.addView(coverImg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        box.addView(coverImg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
 
         coverLetter = new TextView(this);
-        coverLetter.setTextColor(Color.rgb(255, 255, 255));
-        coverLetter.setTextSize(64);
+        coverLetter.setTextColor(0x66FFFFFF);
+        coverLetter.setTextSize(76);
         coverLetter.setTypeface(Typeface.DEFAULT_BOLD);
         coverLetter.setGravity(Gravity.CENTER);
-        box.addView(coverLetter, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        box.addView(coverLetter, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(box, boxLp);
 
+        // ---------- 歌名 / 歌手 ----------
         titleV = new TextView(this);
-        titleV.setTextColor(Color.rgb(240, 244, 255));
+        titleV.setTextColor(C_TEXT);
         titleV.setTextSize(20);
         titleV.setTypeface(Typeface.DEFAULT_BOLD);
         titleV.setGravity(Gravity.CENTER);
         titleV.setSingleLine(true);
         titleV.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tLp.topMargin = dp(14);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        tLp.topMargin = dp(16);
         root.addView(titleV, tLp);
 
         artistV = new TextView(this);
-        artistV.setTextColor(Color.rgb(140, 150, 180));
-        artistV.setTextSize(14);
+        artistV.setTextColor(C_SUB);
+        artistV.setTextSize(13);
+        artistV.setLetterSpacing(0.04f);
         artistV.setGravity(Gravity.CENTER);
-        artistV.setPadding(0, dp(4), 0, dp(6));
+        artistV.setPadding(0, dp(5), 0, dp(8));
         root.addView(artistV);
 
+        // ---------- 歌词 ----------
         lyricScroll = new ScrollView(this);
         lyricScroll.setVerticalScrollBarEnabled(false);
         lyricScroll.setFillViewport(true);
+        lyricScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         lyricBox = new LinearLayout(this);
         lyricBox.setOrientation(LinearLayout.VERTICAL);
-        lyricBox.setPadding(0, dp(30), 0, dp(30));
+        lyricBox.setPadding(0, dp(26), 0, dp(26));
         lyricScroll.addView(lyricBox);
         root.addView(lyricScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout timeRow = new LinearLayout(this);
-        timeRow.setOrientation(LinearLayout.HORIZONTAL);
-        timeRow.setGravity(Gravity.CENTER_VERTICAL);
+        // ---------- 进度 ----------
         progress = new SeekBar(this);
         progress.setPadding(0, 0, 0, 0);
+        progress.setMax(1000);
+        progress.setProgressTintList(ColorStateList.valueOf(C_ACCENT_A));
+        progress.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
+        progress.setThumbTintList(ColorStateList.valueOf(0xFFFFFFFF));
+        progress.setSplitTrack(false);
         progress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 if (fromUser) {
                     MainActivity a = MainActivity.inst;
-                    if (a != null && a.durNow() > 0) timeV.setText(fmt(p) + " / " + fmt(a.durNow()));
+                    if (a != null && a.durNow() > 0) timeNowV.setText(fmt(p));
                 }
             }
             public void onStartTrackingTouch(SeekBar s) { dragging = true; }
-            public void onStopTrackingTouch(SeekBar s) { dragging = false; MainActivity a = MainActivity.inst; if (a != null) a.uiSeek(s.getProgress()); }
+            public void onStopTrackingTouch(SeekBar s) {
+                dragging = false;
+                MainActivity a = MainActivity.inst;
+                if (a != null) a.uiSeek(s.getProgress());
+            }
         });
-        timeRow.addView(progress, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)));
+
+        LinearLayout timeRow = new LinearLayout(this);
+        timeRow.setOrientation(LinearLayout.HORIZONTAL);
+        timeRow.setPadding(dp(4), 0, dp(4), 0);
+        timeNowV = new TextView(this);
+        timeNowV.setText("00:00");
+        timeNowV.setTextColor(C_DIM);
+        timeNowV.setTextSize(11);
+        timeRow.addView(timeNowV, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         timeV = new TextView(this);
-        timeV.setTextColor(Color.rgb(140, 150, 180));
-        timeV.setTextSize(12);
-        timeV.setText("00:00 / 00:00");
-        timeV.setPadding(dp(10), 0, 0, 0);
-        timeRow.addView(timeV);
+        timeV.setText("00:00");
+        timeV.setTextColor(C_DIM);
+        timeV.setTextSize(11);
+        timeV.setGravity(Gravity.RIGHT);
+        timeRow.addView(timeV, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(timeRow);
 
+        // ---------- 控制区：上一首 / 播放 / 下一首 ----------
         LinearLayout ctl = new LinearLayout(this);
         ctl.setOrientation(LinearLayout.HORIZONTAL);
-        ctl.setGravity(Gravity.CENTER_VERTICAL);
-        ctl.setPadding(0, dp(6), 0, 0);
-        ctl.addView(btn("\u4e0a\u4e00\u9996", new View.OnClickListener() {
+        ctl.setGravity(Gravity.CENTER);
+        ctl.setPadding(0, dp(12), 0, dp(2));
+
+        TextView prev = glassKey("⏮", 56, 20);
+        prev.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { MainActivity a = MainActivity.inst; if (a != null) a.uiPrev(); }
-        }), new LinearLayout.LayoutParams(0, dp(54), 1f));
-        playBtn = btn("\u25b6  \u64ad\u653e", new View.OnClickListener() {
+        });
+        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        prevLp.rightMargin = dp(30);
+        ctl.addView(prev, prevLp);
+
+        playBtn = playKey(78);
+        playBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { MainActivity a = MainActivity.inst; if (a != null) a.uiToggle(); }
         });
-        playBtn.setTextSize(15);
-        LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, dp(54), 1.5f);
-        pb.leftMargin = dp(10);
-        pb.rightMargin = dp(10);
-        ctl.addView(playBtn, pb);
-        ctl.addView(btn("\u4e0b\u4e00\u9996", new View.OnClickListener() {
+        ctl.addView(playBtn, new LinearLayout.LayoutParams(dp(78), dp(78)));
+
+        TextView next = glassKey("⏭", 56, 20);
+        next.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { MainActivity a = MainActivity.inst; if (a != null) a.uiNext(); }
-        }), new LinearLayout.LayoutParams(0, dp(54), 1f));
+        });
+        LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        nextLp.leftMargin = dp(30);
+        ctl.addView(next, nextLp);
+
         root.addView(ctl);
-
         return root;
-    }
-
-    private Button btn(String t, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(t);
-        b.setTextSize(14);
-        b.setAllCaps(false);
-        b.setOnClickListener(l);
-        return b;
     }
 
     private static String fmt(int ms) {
@@ -252,10 +309,11 @@ public class NowPlayingActivity extends Activity {
         }
         Track t = a.nowTrack();
         if (t == null) {
-            titleV.setText("\u672a\u64ad\u653e");
+            titleV.setText("未播放");
             artistV.setText("");
-            coverLetter.setText("\u266a");
-            timeV.setText("00:00 / 00:00");
+            coverLetter.setText("♪");
+            timeV.setText("00:00");
+            timeNowV.setText("00:00");
             return;
         }
         String key = t.display() + "#" + t.songmid;
@@ -264,24 +322,25 @@ public class NowPlayingActivity extends Activity {
             titleV.setText(t.title);
             String who = t.artist;
             if (who == null || who.length() == 0) {
-                who = t.online ? "\u5728\u7ebf" : "\u672c\u5730";
+                who = t.online ? "在线" : "本地";
             }
             artistV.setText(who);
             hi = -1;
             loadCover(t);
         }
 
-        playBtn.setText(a.isPlayingNow() ? "\u23f8  \u6682\u505c" : "\u25b6  \u64ad\u653e");
+        playBtn.setText(a.isPlayingNow() ? "⏸" : "▶");
         int dur = a.durNow();
         int pos = a.posNow();
         if (dur > 0) {
             if (!dragging) {
                 progress.setMax(dur);
                 progress.setProgress(pos);
-                timeV.setText(fmt(pos) + " / " + fmt(dur));
+                timeNowV.setText(fmt(pos));
+                timeV.setText(fmt(dur));
             }
         } else {
-            timeV.setText("\u89e3\u6790\u4e2d\u2026");
+            timeV.setText("解析中…");
         }
 
         List<Long> ts = a.lrcTimes();
@@ -311,22 +370,23 @@ public class NowPlayingActivity extends Activity {
         lyricScroll.scrollTo(0, 0);
         if (tx.isEmpty()) {
             TextView e = new TextView(this);
-            e.setText("\u6682\u65e0\u6b4c\u8bcd\uff08\u5728\u7ebf\u6b4c\u6709\u6b4c\u8bcd\u65f6\u4f1a\u81ea\u52a8\u52a0\u8f7d\uff09");
-            e.setTextColor(Color.rgb(110, 120, 150));
-            e.setTextSize(14);
+            e.setText("正在找歌词…（本地没有会自动在线匹配）");
+            e.setTextColor(C_DIM);
+            e.setTextSize(13);
             e.setGravity(Gravity.CENTER);
-            e.setPadding(0, dp(40), 0, dp(40));
+            e.setPadding(0, dp(46), 0, dp(46));
             lyricBox.addView(e);
             return;
         }
         for (int i = 0; i < tx.size(); i++) {
             TextView v = new TextView(this);
-            v.setText(tx.get(i).length() == 0 ? "\u266a" : tx.get(i));
-            v.setTextColor(Color.rgb(120, 130, 160));
+            v.setText(tx.get(i).length() == 0 ? "♪" : tx.get(i));
+            v.setTextColor(0xFFC7CEE6);
             v.setTextSize(15);
             v.setGravity(Gravity.CENTER);
-            v.setPadding(dp(6), dp(9), dp(6), dp(9));
-            lyricBox.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            v.setPadding(dp(8), dp(10), dp(8), dp(10));
+            lyricBox.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
             lines.add(v);
         }
     }
@@ -335,15 +395,15 @@ public class NowPlayingActivity extends Activity {
         for (int i = 0; i < lines.size(); i++) {
             TextView v = lines.get(i);
             if (i == idx) {
-                v.setTextColor(Color.rgb(255, 88, 108));
-                v.setTextSize(19);
+                v.setTextColor(C_HI);
+                v.setTextSize(20);
                 v.setTypeface(Typeface.DEFAULT_BOLD);
                 v.setAlpha(1f);
             } else {
-                v.setTextColor(Color.rgb(196, 204, 230));
+                v.setTextColor(0xFFC7CEE6);
                 v.setTextSize(15);
                 v.setTypeface(Typeface.DEFAULT);
-                v.setAlpha(0.9f);
+                v.setAlpha(i < idx ? 0.55f : 0.92f);
             }
         }
     }
@@ -362,7 +422,7 @@ public class NowPlayingActivity extends Activity {
         coverKey = key;
         coverImg.setImageDrawable(null);
         String name = t.title == null ? "" : t.title.trim();
-        coverLetter.setText(name.length() == 0 ? "\u266a" : name.substring(0, 1).toUpperCase());
+        coverLetter.setText(name.length() == 0 ? "♪" : name.substring(0, 1).toUpperCase());
         new Thread(new Runnable() {
             public void run() {
                 Bitmap bm = null;

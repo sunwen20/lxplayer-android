@@ -8,8 +8,8 @@ android {
         applicationId "com.local.lxplayer"
         minSdk 24
         targetSdk 34
-        versionCode 19
-        versionName "2.8"
+        versionCode 20
+        versionName "3.0"
         resValue "string", "app_name", "\u58f0\u5c7f"
     }
 
