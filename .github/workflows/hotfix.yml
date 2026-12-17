@@ -15,18 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply patch v10
+      - name: Apply patch v11
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/oTo65gUw0S" -o /tmp/patch_v10.py
-          wc -c /tmp/patch_v10.py
-          python3 /tmp/patch_v10.py
-          grep -n "versionCode" app/build.gradle
+          curl -fsSL "https://aka.doubaocdn.com/s/tXUVtgUQRL" -o /tmp/patch_v11.py
+          wc -c /tmp/patch_v11.py
+          python3 /tmp/patch_v11.py .
+          grep -n "launchMode" app/src/main/AndroidManifest.xml
 
       - name: Commit patch
         run: |
           git config user.email "ci@local"
           git config user.name "ci"
-          git commit -am "fix: apply patch v10 [skip ci]" || true
+          git commit -am "fix: apply patch v11 [skip ci]" || true
           git push || true
 
       - uses: actions/setup-java@v4
@@ -76,7 +76,7 @@ jobs:
           git config user.email "ci@local"
           git config user.name "ci"
           cp build.log ci.log 2>/dev/null || true
-          cp /tmp/patch_v10.py patch_v10_dbg.py 2>/dev/null || true
-          git add -f ci.log patch_v10_dbg.py || true
+          cp /tmp/patch_v11.py patch_v11_dbg.py 2>/dev/null || true
+          git add -f ci.log patch_v11_dbg.py || true
           git commit -m "ci: log [skip ci]" || true
           git push || true
