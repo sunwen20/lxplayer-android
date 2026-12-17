@@ -24,6 +24,7 @@ class AudioFocus {
             public void onAudioFocusChange(int f) {
                 if (f == AudioManager.AUDIOFOCUS_LOSS) {
                     MainActivity.sFocusPause();
+                    MainActivity.sCarYield();
                     abandon();
                 } else if (f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                     MainActivity.sFocusPause();

@@ -131,6 +131,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         inst = this;
         AudioFocus.init(this);
+        CarControl.init(this);
         setContentView(buildUi());
         autoNewDay();
         String p = getSharedPreferences(PREFS, MODE_PRIVATE).getString("src", null);
@@ -1010,6 +1011,7 @@ public class MainActivity extends Activity {
                     AudioFocus.request();
                     m.start();
                     applyPendingSeek(m);
+                    CarControl.setPlaying(true, t);
                     playBtn.setText("\u23f8  \u6682\u505c");
                 }
             });
@@ -1042,6 +1044,7 @@ public class MainActivity extends Activity {
                     AudioFocus.request();
                     m.start();
                     applyPendingSeek(m);
+                    CarControl.setPlaying(true, t);
                     playBtn.setText("\u23f8  \u6682\u505c");
                     toast("\u5f00\u64ad\uff1a" + t.title);
                     saveLast();
@@ -1171,10 +1174,12 @@ public class MainActivity extends Activity {
             if (mp.isPlaying()) {
                 AudioFocus.abandon();
                 mp.pause();
+                CarControl.setPlaying(false, nowTrack());
                 playBtn.setText("\u25b6  \u7ee7\u7eed");
             } else {
                 AudioFocus.request();
                 mp.start();
+                CarControl.setPlaying(true, nowTrack());
                 playBtn.setText("\u23f8  \u6682\u505c");
             }
         } catch (Exception ignored) {
@@ -1186,6 +1191,7 @@ public class MainActivity extends Activity {
             if (mp != null && mp.isPlaying()) {
                 duckResume = true;
                 mp.pause();
+                CarControl.setPlaying(false, null);
                 playBtn.setText("\u25b6  \u7ee7\u7eed");
             }
         } catch (Throwable ignored) {}
@@ -1198,6 +1204,7 @@ public class MainActivity extends Activity {
             if (mp != null && !mp.isPlaying()) {
                 AudioFocus.request();
                 mp.start();
+                CarControl.setPlaying(true, nowTrack());
                 playBtn.setText("\u23f8  \u6682\u505c");
             }
         } catch (Throwable ignored) {}
@@ -1211,6 +1218,28 @@ public class MainActivity extends Activity {
         if (inst != null) inst.focusResume();
     }
 
+    /** 车机 / 方向盘回调：只有本 App 是当前媒体会话时才动手。 */
+    public static void sCarPlay() {
+        if (inst != null) inst.carPlay();
+    }
+
+    public static void sCarPause() {
+        if (inst != null) inst.carPause();
+    }
+
+    public static void sCarNext() {
+        if (inst != null) inst.carNext();
+    }
+
+    public static void sCarPrev() {
+        if (inst != null) inst.carPrev();
+    }
+
+    /** 别的播放器抢走焦点：立刻退出方向盘的接管。 */
+    public static void sCarYield() {
+        CarControl.setActive(false);
+    }
+
     private void next() {
         if (tracks.isEmpty()) return;
         play((cur + 1) % tracks.size());
@@ -1219,6 +1248,55 @@ public class MainActivity extends Activity {
     private void prev() {
         if (tracks.isEmpty()) return;
         play((cur - 1 + tracks.size()) % tracks.size());
+    }
+
+    private void carPlay() {
+        if (!CarControl.isActive()) return;
+        try {
+            if (mp != null && !mp.isPlaying()) {
+                AudioFocus.request();
+                mp.start();
+                CarControl.setPlaying(true, nowTrack());
+                playBtn.setText("\u23f8  \u6682\u505c");
+            } else if (mp == null && !tracks.isEmpty()) {
+                play(cur >= 0 ? cur : 0);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void carPause() {
+        try {
+            if (mp != null && mp.isPlaying()) {
+                mp.pause();
+                CarControl.setPlaying(false, null);
+                playBtn.setText("\u25b6  \u7ee7\u7eed");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void carNext() {
+        if (CarControl.isActive()) next();
+    }
+
+    private void carPrev() {
+        if (CarControl.isActive()) prev();
+    }
+
+    @Override
+    public boolean onKeyDown(int code, android.view.KeyEvent e) {
+        if (CarControl.isActive()) {
+            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                if (isPlayingNow()) carPause(); else carPlay();
+                return true;
+            }
+            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PLAY) { carPlay(); return true; }
+            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) { carPause(); return true; }
+            if (code == android.view.KeyEvent.KEYCODE_MEDIA_NEXT) { carNext(); return true; }
+            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) { carPrev(); return true; }
+        }
+        return super.onKeyDown(code, e);
     }
 
     private void loadLrc(String path) {
@@ -1619,6 +1697,17 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(c3);
+
+        final android.widget.CheckBox c4 = checkRow("车机 / 方向盘方控（播放、上一曲、下一曲）",
+                p.getBoolean("bydKeys", true));
+        c4.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                p.edit().putBoolean("bydKeys", v).apply();
+                CarControl.setEnabled(v);
+                toast(v ? "方向盘方控已打开" : "方向盘方控已关闭");
+            }
+        });
+        root.addView(c4);
 
         LinearLayout rowB = row();
         rowB.addView(btn("音源转换", new View.OnClickListener() {
