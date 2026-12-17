@@ -1,0 +1,248 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 5e21d39..973e24c 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -11,2 +11,2 @@ android {
+-        versionCode 20
+-        versionName "3.0"
++        versionCode 21
++        versionName "3.1"
+diff --git a/app/src/main/java/com/local/lxplayer/AudioFocus.java b/app/src/main/java/com/local/lxplayer/AudioFocus.java
+index a98c9bd..b58423b 100644
+--- a/app/src/main/java/com/local/lxplayer/AudioFocus.java
++++ b/app/src/main/java/com/local/lxplayer/AudioFocus.java
+@@ -26,0 +27 @@ class AudioFocus {
++                    MainActivity.sCarYield();
+diff --git a/app/src/main/java/com/local/lxplayer/CarControl.java b/app/src/main/java/com/local/lxplayer/CarControl.java
+new file mode 100644
+index 0000000..e2eb1e1
+--- /dev/null
++++ b/app/src/main/java/com/local/lxplayer/CarControl.java
+@@ -0,0 +1,124 @@
++package com.local.lxplayer;
++
++import android.content.Context;
++import android.media.MediaMetadata;
++import android.media.session.MediaSession;
++import android.media.session.PlaybackState;
++import android.os.SystemClock;
++
++/**
++ * 方向盘 / 车机媒体按键（比亚迪宋 PLUS 等 DiLink 车机、蓝牙 AVRCP）。
++ *
++ * 互斥思路：只有"我们拿到音频焦点、并且把自己设为当前媒体会话"时才响应方向盘；
++ * 一旦别的播放器抢走焦点，立刻 setActive(false) 退出，方向盘的播放/上下曲就归对方，
++ * 不会出现两个播放器同时被控制。
++ */
++class CarControl {
++
++    private static MediaSession session;
++    private static boolean enabled = true;
++    private static boolean active = false;
++
++    static void init(Context c) {
++        if (session != null) return;
++        try {
++            enabled = c.getSharedPreferences("lx", Context.MODE_PRIVATE).getBoolean("bydKeys", true);
++            session = new MediaSession(c.getApplicationContext(), "shengyu");
++            session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
++                    | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
++            session.setCallback(new MediaSession.Callback() {
++                @Override
++                public void onPlay() { MainActivity.sCarPlay(); }
++
++                @Override
++                public void onPause() { MainActivity.sCarPause(); }
++
++                @Override
++                public void onStop() { MainActivity.sCarPause(); }
++
++                @Override
++                public void onSkipToNext() { MainActivity.sCarNext(); }
++
++                @Override
++                public void onSkipToPrevious() { MainActivity.sCarPrev(); }
++
++                @Override
++                public void onPlayFromMediaId(String id, android.os.Bundle extras) {
++                    MainActivity.sCarPlay();
++                }
++            });
++            session.setPlaybackState(state(false));
++            session.setActive(false);
++        } catch (Throwable ignored) {
++        }
++    }
++
++    static void setEnabled(boolean on) {
++        enabled = on;
++        if (!on) setActive(false);
++    }
++
++    static boolean isActive() {
++        return active && enabled;
++    }
++
++    static void setActive(boolean on) {
++        if (session == null) return;
++        try {
++            if (on && enabled) {
++                if (!active) {
++                    session.setActive(true);
++                    active = true;
++                }
++            } else {
++                if (active) {
++                    session.setActive(false);
++                    active = false;
++                }
++            }
++        } catch (Throwable ignored) {
++        }
++    }
++
++    /** 播放中 → 活跃 + PLAYING；我们主动暂停时只改状态，会话仍留着好让方向盘能续播。 */
++    static void setPlaying(boolean playing, Track t) {
++        if (session == null) return;
++        if (playing) setActive(true);
++        try {
++            if (t != null) session.setMetadata(meta(t));
++            session.setPlaybackState(state(playing));
++        } catch (Throwable ignored) {
++        }
++    }
++
++    private static MediaMetadata meta(Track t) {
++        MediaMetadata.Builder b = new MediaMetadata.Builder();
++        b.putString(MediaMetadata.METADATA_KEY_TITLE, t.title == null ? "" : t.title);
++        b.putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist == null ? "" : t.artist);
++        b.putString(MediaMetadata.METADATA_KEY_ALBUM, t.album == null ? "" : t.album);
++        b.putLong(MediaMetadata.METADATA_KEY_DURATION, -1L);
++        return b.build();
++    }
++
++    private static PlaybackState state(boolean playing) {
++        PlaybackState.Builder b = new PlaybackState.Builder();
++        b.setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
++                | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
++                | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP);
++        b.setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
++                -1L, playing ? 1f : 0f, SystemClock.elapsedRealtime());
++        return b.build();
++    }
++
++    static void release() {
++        try {
++            if (session != null) {
++                session.setActive(false);
++                session.release();
++            }
++        } catch (Throwable ignored) {
++        }
++        session = null;
++        active = false;
++    }
++}
+diff --git a/app/src/main/java/com/local/lxplayer/MainActivity.java b/app/src/main/java/com/local/lxplayer/MainActivity.java
+index 0223d96..f6fb3e2 100644
+--- a/app/src/main/java/com/local/lxplayer/MainActivity.java
++++ b/app/src/main/java/com/local/lxplayer/MainActivity.java
+@@ -133,0 +134 @@ public class MainActivity extends Activity {
++        CarControl.init(this);
+@@ -1012,0 +1014 @@ public class MainActivity extends Activity {
++                    CarControl.setPlaying(true, t);
+@@ -1044,0 +1047 @@ public class MainActivity extends Activity {
++                    CarControl.setPlaying(true, t);
+@@ -1173,0 +1177 @@ public class MainActivity extends Activity {
++                CarControl.setPlaying(false, nowTrack());
+@@ -1177,0 +1182 @@ public class MainActivity extends Activity {
++                CarControl.setPlaying(true, nowTrack());
+@@ -1188,0 +1194 @@ public class MainActivity extends Activity {
++                CarControl.setPlaying(false, null);
+@@ -1200,0 +1207 @@ public class MainActivity extends Activity {
++                CarControl.setPlaying(true, nowTrack());
+@@ -1213,0 +1221,22 @@ public class MainActivity extends Activity {
++    /** 车机 / 方向盘回调：只有本 App 是当前媒体会话时才动手。 */
++    public static void sCarPlay() {
++        if (inst != null) inst.carPlay();
++    }
++
++    public static void sCarPause() {
++        if (inst != null) inst.carPause();
++    }
++
++    public static void sCarNext() {
++        if (inst != null) inst.carNext();
++    }
++
++    public static void sCarPrev() {
++        if (inst != null) inst.carPrev();
++    }
++
++    /** 别的播放器抢走焦点：立刻退出方向盘的接管。 */
++    public static void sCarYield() {
++        CarControl.setActive(false);
++    }
++
+@@ -1223,0 +1253,49 @@ public class MainActivity extends Activity {
++    private void carPlay() {
++        if (!CarControl.isActive()) return;
++        try {
++            if (mp != null && !mp.isPlaying()) {
++                AudioFocus.request();
++                mp.start();
++                CarControl.setPlaying(true, nowTrack());
++                playBtn.setText("\u23f8  \u6682\u505c");
++            } else if (mp == null && !tracks.isEmpty()) {
++                play(cur >= 0 ? cur : 0);
++            }
++        } catch (Throwable ignored) {
++        }
++    }
++
++    private void carPause() {
++        try {
++            if (mp != null && mp.isPlaying()) {
++                mp.pause();
++                CarControl.setPlaying(false, null);
++                playBtn.setText("\u25b6  \u7ee7\u7eed");
++            }
++        } catch (Throwable ignored) {
++        }
++    }
++
++    private void carNext() {
++        if (CarControl.isActive()) next();
++    }
++
++    private void carPrev() {
++        if (CarControl.isActive()) prev();
++    }
++
++    @Override
++    public boolean onKeyDown(int code, android.view.KeyEvent e) {
++        if (CarControl.isActive()) {
++            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
++                if (isPlayingNow()) carPause(); else carPlay();
++                return true;
++            }
++            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PLAY) { carPlay(); return true; }
++            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) { carPause(); return true; }
++            if (code == android.view.KeyEvent.KEYCODE_MEDIA_NEXT) { carNext(); return true; }
++            if (code == android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) { carPrev(); return true; }
++        }
++        return super.onKeyDown(code, e);
++    }
++
+@@ -1622,0 +1701,11 @@ public class MainActivity extends Activity {
++        final android.widget.CheckBox c4 = checkRow("车机 / 方向盘方控（播放、上一曲、下一曲）",
++                p.getBoolean("bydKeys", true));
++        c4.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
++            public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
++                p.edit().putBoolean("bydKeys", v).apply();
++                CarControl.setEnabled(v);
++                toast(v ? "方向盘方控已打开" : "方向盘方控已关闭");
++            }
++        });
++        root.addView(c4);
++
