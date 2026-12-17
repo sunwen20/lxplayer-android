@@ -1829,7 +1829,15 @@ public class MainActivity extends Activity {
                             JSONObject o = new JSONObject(info);
                             if (o.optString("name", "").length() > 0) srcName = o.optString("name");
                             JSONObject sc = o.optJSONObject("sources");
-                            if (sc != null && sc.length() > 0) platforms = sc.keySet().toString();
+                            if (sc != null && sc.length() > 0) {
+                                StringBuilder pbd = new StringBuilder();
+                                java.util.Iterator<String> kit = sc.keys();
+                                while (kit.hasNext()) {
+                                    if (pbd.length() > 0) pbd.append(", ");
+                                    pbd.append(kit.next());
+                                }
+                                platforms = pbd.toString();
+                            }
                         } catch (Throwable ignored) {
                         }
                     }
