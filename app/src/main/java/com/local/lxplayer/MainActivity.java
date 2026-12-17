@@ -84,11 +84,11 @@ public class MainActivity extends Activity {
     private final int[] FREQS = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     private String presetName = "\u539f\u58f0";
 
-    private MediaPlayer mp;
+    private static MediaPlayer mp;
     private Equalizer eq;
     private int cur = -1;
-    private int playGen = 0;
-    private final List<MediaPlayer> liveMps = new ArrayList<>();
+    private static int playGen = 0;
+    private static final List<MediaPlayer> liveMps = new ArrayList<>();
     private LxEngine engine;
     private String engineName = "\u672a\u5bfc\u5165\u97f3\u6e90";
     private String quality = "320k";
@@ -881,7 +881,29 @@ public class MainActivity extends Activity {
         toast("\u672c\u5730\u6b4c\u66f2 " + tracks.size() + " \u9996");
     }
 
+    /** 按 歌名+歌手 去重，保留靠前的一条。 */
+    private void dedupe() {
+        if (tracks.size() < 2) return;
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        List<Track> out = new ArrayList<>();
+        Track keep = (cur >= 0 && cur < tracks.size()) ? tracks.get(cur) : null;
+        for (int i = 0; i < tracks.size(); i++) {
+            Track t = tracks.get(i);
+            String k = (t.title == null ? "" : t.title.trim().toLowerCase()) + "|"
+                    + (t.artist == null ? "" : t.artist.trim().toLowerCase());
+            if (seen.contains(k)) continue;
+            seen.add(k);
+            out.add(t);
+        }
+        if (out.size() != tracks.size()) {
+            tracks.clear();
+            tracks.addAll(out);
+            cur = keep == null ? -1 : out.indexOf(keep);
+        }
+    }
+
     private void refresh() {
+        dedupe();
         List<String> s = new ArrayList<>();
         for (Track t : tracks) {
             String tag = t.online ? "[" + (t.source == null || t.source.length() == 0 ? "\u5728\u7ebf" : t.source) + "] " : "[\u672c\u5730] ";
@@ -907,8 +929,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 干掉进程里所有残留播放器，保证同一时刻只有一首在唱。 */
+    private static void killAll() {
+        List<MediaPlayer> all;
+        synchronized (liveMps) {
+            all = new ArrayList<>(liveMps);
+            liveMps.clear();
+        }
+        if (mp != null && !all.contains(mp)) all.add(mp);
+        mp = null;
+        for (int i = 0; i < all.size(); i++) {
+            MediaPlayer p = all.get(i);
+            try { p.stop(); } catch (Throwable ignored) {}
+            try { p.release(); } catch (Throwable ignored) {}
+        }
+    }
+
     private void play(int i) {
         if (i < 0 || i >= tracks.size()) return;
+        killAll();
         cur = i;
         final int gen = ++playGen;
         Track t = tracks.get(i);
@@ -924,7 +963,7 @@ public class MainActivity extends Activity {
         stopPlayer();
         try {
             mp = new MediaPlayer();
-            liveMps.add(mp);
+            synchronized (liveMps) { liveMps.add(mp); }
             mp.setDataSource(this, uri);
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 public void onPrepared(MediaPlayer m) {
@@ -954,7 +993,7 @@ public class MainActivity extends Activity {
         stopPlayer();
         try {
             mp = new MediaPlayer();
-            liveMps.add(mp);
+            synchronized (liveMps) { liveMps.add(mp); }
             mp.setDataSource(url);
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 public void onPrepared(MediaPlayer m) {
@@ -1070,15 +1109,7 @@ public class MainActivity extends Activity {
     }
 
     private void stopPlayer() {
-        List<MediaPlayer> all = new ArrayList<>(liveMps);
-        liveMps.clear();
-        if (mp != null && !all.contains(mp)) all.add(mp);
-        mp = null;
-        for (int i = 0; i < all.size(); i++) {
-            MediaPlayer p = all.get(i);
-            try { p.stop(); } catch (Throwable ignored) {}
-            try { p.release(); } catch (Throwable ignored) {}
-        }
+        killAll();
         if (eq != null) {
             try { eq.release(); } catch (Exception ignored) {}
             eq = null;
@@ -1086,7 +1117,6 @@ public class MainActivity extends Activity {
         if (playBtn != null) playBtn.setText("▶  播放");
         lrcCur = -2;
     }
-
     private void toggle() {
         if (mp == null) {
             if (cur >= 0) play(cur);
