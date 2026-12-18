@@ -65,6 +65,11 @@ jobs:
           python3 -m pip install --quiet pillow
           python3 tools/make_icon.py
 
+      - name: Build aligned QuickJS native lib
+        run: |
+          if [ -d "$ANDROID_HOME/cmake" ]; then echo "$(ls -d "$ANDROID_HOME"/cmake/*/bin)" >> "$GITHUB_PATH"; fi
+          bash tools/build_qjs_so.sh
+
       - name: Build
         run: |
           set -o pipefail
