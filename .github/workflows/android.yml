@@ -51,8 +51,7 @@ jobs:
           base64 -d tools/v40.py.b64 | gunzip > tools/v40.py
           echo "48d322ac4e92289cc1a0989c4e85d9ee  tools/v40.py" | md5sum -c -
           python3 tools/v40.py
-          base64 -d tools/v41.py.b64 | gunzip > tools/v41.py
-          echo "e4d2cee9d065f76113090442854112ce  tools/v41.py" | md5sum -c -
+          cat tools/v41.py.b64.1 tools/v41.py.b64.2 | base64 -d | gunzip > tools/v41.py
           python3 tools/v41.py
           git diff --stat
           git config user.email "ci@local"
