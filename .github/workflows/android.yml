@@ -98,6 +98,6 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          run: |
+        run: |
           tail -c 50000 build.log > tail.txt || echo 'no build.log' > tail.txt
           gh release create log-${{ github.run_number }} --title "log-${{ github.run_number }}" --notes-file tail.txt --prerelease || true
