@@ -13,8 +13,31 @@ android {
         resValue "string", "app_name", "\u58f0\u5c7f"
     }
 
+    // 固定签名：CI 每次出包使用同一套密钥，APK 可原地覆盖升级，无需先卸载。
+    // 密钥材料以 base64 存放在 lx.keystore.b64，配置期解码为 lx.keystore。
+    def ksFile = file("lx.keystore")
+    if (!ksFile.exists() && file("lx.keystore.b64").exists()) {
+        def b64 = file("lx.keystore.b64").text.trim()
+        ksFile.bytes = java.util.Base64.decoder.decode(b64)
+    }
+
+    signingConfigs {
+        fixed {
+            storeFile ksFile
+            storePassword findProperty("lx.storePassword") ?: "shengyu2026"
+            keyAlias findProperty("lx.keyAlias") ?: "lxkey"
+            keyPassword findProperty("lx.keyPassword") ?: "shengyu2026"
+        }
+    }
+
     buildTypes {
-        release { minifyEnabled false }
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+        release {
+            signingConfig signingConfigs.fixed
+            minifyEnabled false
+        }
     }
 
     buildFeatures { buildConfig true }
@@ -23,7 +46,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-
     lint {
         abortOnError false
         checkReleaseBuilds false
