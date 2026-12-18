@@ -49,7 +49,7 @@ jobs:
           echo "143d8601940b2bbf78f5890944121d33  tools/v39.py" | md5sum -c -
           python3 tools/v39.py
           base64 -d tools/v40.py.b64 | gunzip > tools/v40.py
-          echo "ef80c686e10b14d44bac139fbc7164b3  tools/v40.py" | md5sum -c -
+          echo "48d322ac4e92289cc1a0989c4e85d9ee  tools/v40.py" | md5sum -c -
           python3 tools/v40.py
           git diff --stat
           git config user.email "ci@local"
