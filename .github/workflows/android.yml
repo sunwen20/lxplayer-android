@@ -51,11 +51,14 @@ jobs:
           base64 -d tools/v40.py.b64 | gunzip > tools/v40.py
           echo "48d322ac4e92289cc1a0989c4e85d9ee  tools/v40.py" | md5sum -c -
           python3 tools/v40.py
+          base64 -d tools/v41.py.b64 | gunzip > tools/v41.py
+          echo "c10cbff79b0060414f1d681cd910494f  tools/v41.py" | md5sum -c -
+          python3 tools/v41.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
           git add -A || true
-          git commit -m "ci: apply v4.0 patches [skip ci]" || true
+          git commit -m "ci: apply v4.1 patches [skip ci]" || true
           git push || echo "push skipped"
 
       - name: Make icons
