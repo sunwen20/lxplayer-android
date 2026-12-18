@@ -38,11 +38,13 @@ jobs:
           python3 tools/v34.py
           base64 -d tools/v35.py.b64 | gunzip > tools/v35.py
           python3 tools/v35.py
+          base64 -d tools/v36.py.b64 | gunzip > tools/v36.py
+          python3 tools/v36.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
           git add -A || true
-          git commit -m "ci: apply v3.5 patches [skip ci]" || true
+          git commit -m "ci: apply v3.6 patches [skip ci]" || true
           git push || echo "push skipped"
 
       - name: Make icons
