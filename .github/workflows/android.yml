@@ -33,11 +33,12 @@ jobs:
       - name: Apply pending patches
         run: |
           python3 tools/age_presets.py
+          python3 tools/eq_v33.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
           git add -A || true
-          git commit -m "ci: apply v3.2 age presets [skip ci]" || true
+          git commit -m "ci: apply v3.3 eq presets [skip ci]" || true
           git push || echo "push skipped"
 
       - name: Make icons
