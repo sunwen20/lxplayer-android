@@ -34,11 +34,13 @@ jobs:
         run: |
           python3 tools/age_presets.py
           python3 tools/eq_v33.py
+          base64 -d tools/v34.py.b64 | gunzip > tools/v34.py
+          python3 tools/v34.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
           git add -A || true
-          git commit -m "ci: apply v3.3 eq presets [skip ci]" || true
+          git commit -m "ci: apply v3.4 eq presets [skip ci]" || true
           git push || echo "push skipped"
 
       - name: Make icons
