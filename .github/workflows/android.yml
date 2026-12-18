@@ -30,6 +30,17 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
 
+      - name: Apply pending patches
+        run: |
+          python3 tools/age_presets.py
+          git config user.email "ci@local"
+          git config user.name "ci"
+          if ! git diff --quiet; then
+            git add -A
+            git commit -m "ci: apply v3.2 age presets [skip ci]"
+            git push
+          fi
+
       - name: Make icons
         run: |
           python3 -m pip install --quiet pillow
