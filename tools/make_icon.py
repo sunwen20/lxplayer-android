@@ -34,18 +34,19 @@ def lerp(a, b, t):
 
 
 def gradient_bg():
-    """三段对角线渐变背景。"""
-    g = Image.new("RGB", (N, N))
+    """三段对角线渐变背景（先在 256 小画布渲染再放大，避免逐像素慢循环）。"""
+    g0 = 256
+    g = Image.new("RGB", (g0, g0))
     px = g.load()
-    for y in range(N):
-        for x in range(N):
-            t = (x + y) / (2.0 * (N - 1))
+    for y in range(g0):
+        for x in range(g0):
+            t = (x + y) / (2.0 * (g0 - 1))
             if t < 0.5:
                 c = lerp(BG_A, BG_B, t / 0.5)
             else:
                 c = lerp(BG_B, BG_C, (t - 0.5) / 0.5)
             px[x, y] = c
-    return g
+    return g.resize((N, N), Image.BILINEAR)
 
 
 def glow_blob(base, cx, cy, r, color, alpha):
