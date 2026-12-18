@@ -1,0 +1,11 @@
+--- a/Context.h	2021-08-05 02:50:04.000000000 +0800
++++ b/Context.h	2026-12-18 21:28:19.122022903 +0800
+@@ -20,6 +20,8 @@
+ #include <string>
+ #include <vector>
+ #include <unordered_map>
++#include <functional>
++#include <memory>
+ #include "quickjs/quickjs.h"
+ 
+ class JSRuntime;
