@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # v42: 1) 音效选择持久化（重启保持）；2) 主页当前选中曲目低调高亮。
+# 注意：本补丁在 CI 补丁链 v34..v41 之后运行，锚点以补丁链跑完后的 MainActivity 为准。
 import io
 import pathlib
 import sys
@@ -7,12 +8,12 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 J = ROOT / 'app/src/main/java/com/local/lxplayer/MainActivity.java'
 NL = chr(10)
-MARK = 'TrackAdapter'
+MARK = 'eq_gains'
 
 
 def main():
     src = io.open(J, encoding='utf-8').read()
-    if MARK in src and 'eq_gains' in src:
+    if MARK in src:
         print('already patched')
         return
 
@@ -23,21 +24,37 @@ def main():
     new = ('        restoreEqPref();' + NL + old)
     pairs.append((old, new))
 
-    # 2) 列表改用带高亮的适配器
-    old = ('        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, '
-           'new ArrayList<String>());')
-    new = '        adapter = new TrackAdapter(this, new ArrayList<String>());'
+    # 2) listAdapter 的 getView：当前曲目低调高亮（锚点为 v35 注入的 listAdapter 方法体）
+    old = (
+        '            public View getView(int pos, View cv, ViewGroup pv) {' + NL +
+        '                TextView tv = new TextView(MainActivity.this);' + NL +
+        '                tv.setText(getItem(pos));' + NL +
+        '                tv.setTextColor(Color.rgb(232, 236, 255));'
+    )
+    new = (
+        '            public View getView(int pos, View cv, ViewGroup pv) {' + NL +
+        '                TextView tv = new TextView(MainActivity.this);' + NL +
+        '                tv.setText(getItem(pos));' + NL +
+        '                if (pos == cur) {' + NL +
+        '                    tv.setBackground(roundBg(0x334A5BD8, 0x2E8FA0FF, dp(12)));' + NL +
+        '                    tv.setTextColor(Color.rgb(238, 242, 255));' + NL +
+        '                    tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);' + NL +
+        '                } else {' + NL +
+        '                    tv.setBackgroundColor(0x00000000);' + NL +
+        '                    tv.setTextColor(Color.rgb(200, 208, 228));' + NL +
+        '                }'
+    )
     pairs.append((old, new))
 
     # 3) 自定义拖杆即时持久化
-    old = (r'                    presetName = "\u81ea\u5b9a\u4e49";' + NL +
-           r'                    if (eqBtn != null) eqBtn.setText("\u97f3\u6548\uff1a" + presetName);')
-    new = (r'                    presetName = "\u81ea\u5b9a\u4e49";' + NL +
-           '                    saveEqPref();' + NL +
-           r'                    if (eqBtn != null) eqBtn.setText("\u97f3\u6548\uff1a" + presetName);')
+    old = (r'                        presetName = "\u81ea\u5b9a\u4e49";' + NL +
+           r'                        if (eqBtn != null) eqBtn.setText("\u97f3\u6548\uff1a" + presetName);')
+    new = (r'                        presetName = "\u81ea\u5b9a\u4e49";' + NL +
+           '                        saveEqPref();' + NL +
+           r'                        if (eqBtn != null) eqBtn.setText("\u97f3\u6548\uff1a" + presetName);')
     pairs.append((old, new))
 
-    # 4) applyPreset 持久化，并在其后追加辅助方法与高亮适配器
+    # 4) applyPreset 持久化，并在其后追加辅助方法
     old = (
         '    private void applyPreset(float[] pr, String nm) {' + NL +
         '        for (int i = 0; i < 10; i++) {' + NL +
@@ -88,27 +105,6 @@ def main():
         '            String pn = sp.getString("eq_preset", null);' + NL +
         '            if (pn != null && pn.length() > 0) presetName = pn;' + NL +
         '        } catch (Throwable ignored) {' + NL +
-        '        }' + NL +
-        '    }' + NL + NL +
-        '    private class TrackAdapter extends ArrayAdapter<String> {' + NL +
-        '        TrackAdapter(android.content.Context ctx, java.util.List<String> items) {' + NL +
-        '            super(ctx, android.R.layout.simple_list_item_1, items);' + NL +
-        '        }' + NL +
-        '        @Override' + NL +
-        '        public View getView(int position, View convertView, android.view.ViewGroup parent) {' + NL +
-        '            View v = super.getView(position, convertView, parent);' + NL +
-        '            if (v instanceof TextView) {' + NL +
-        '                TextView tv = (TextView) v;' + NL +
-        '                if (position == cur) {' + NL +
-        '                    tv.setBackground(roundBg(0x334A5BD8, 0x2E8FA0FF, dp(12)));' + NL +
-        '                    tv.setTextColor(Color.rgb(238, 242, 255));' + NL +
-        '                    tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);' + NL +
-        '                } else {' + NL +
-        '                    tv.setBackgroundColor(0x00000000);' + NL +
-        '                    tv.setTextColor(Color.rgb(200, 208, 228));' + NL +
-        '                }' + NL +
-        '            }' + NL +
-        '            return v;' + NL +
         '        }' + NL +
         '    }'
     )
