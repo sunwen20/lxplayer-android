@@ -44,7 +44,9 @@ jobs:
           python3 tools/v37.py
           base64 -d tools/v38.py.b64 | gunzip > tools/v38.py
           python3 tools/v38.py
+          sed -i 's/VZTYBo+kore67/VZTYBo+mkre67/' tools/v39.py.b64
           base64 -d tools/v39.py.b64 | gunzip > tools/v39.py
+          echo "143d8601940b2bbf78f5890944121d33  tools/v39.py" | md5sum -c -
           python3 tools/v39.py
           git diff --stat
           git config user.email "ci@local"
