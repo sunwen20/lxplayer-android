@@ -1,0 +1,11 @@
+--- a/quickjs/quickjs.c	2021-08-05 02:50:04.000000000 +0800
++++ b/quickjs/quickjs.c	2026-12-18 21:28:19.135022722 +0800
+@@ -6194,7 +6194,7 @@
+ #ifdef CONFIG_BIGNUM
+             "BigNum "
+ #endif
+-            CONFIG_VERSION " version, %d-bit, malloc limit: %"PRId64"\n\n",
++            "2021-03-27" " version, %d-bit, malloc limit: %"PRId64"\n\n",
+             (int)sizeof(void *) * 8, (int64_t)(ssize_t)s->malloc_limit);
+ #if 1
+     if (rt) {
