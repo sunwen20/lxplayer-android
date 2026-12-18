@@ -53,6 +53,7 @@ jobs:
           python3 tools/v40.py
           cat tools/v41.py.b64.c00 tools/v41.py.b64.c01 tools/v41.py.b64.c02 tools/v41.py.b64.c03 tools/v41.py.b64.c04 tools/v41.py.b64.c05 tools/v41.py.b64.c06 tools/v41.py.b64.c07 tools/v41.py.b64.c08 tools/v41.py.b64.c09 | base64 -d | gunzip > tools/v41.py
           python3 tools/v41.py
+          python3 tools/v42.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
@@ -73,13 +74,13 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Collect
         if: success()
         run: |
           mkdir -p out2
-          cp app/build/outputs/apk/debug/*.apk out2/LXPlayer.apk
+          cp app/build/outputs/apk/release/*.apk out2/LXPlayer.apk
           ls -lh out2
 
       - uses: actions/upload-artifact@v4
