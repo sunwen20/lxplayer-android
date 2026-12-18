@@ -52,7 +52,7 @@ jobs:
           echo "48d322ac4e92289cc1a0989c4e85d9ee  tools/v40.py" | md5sum -c -
           python3 tools/v40.py
           base64 -d tools/v41.py.b64 | gunzip > tools/v41.py
-          echo "c10cbff79b0060414f1d681cd910494f  tools/v41.py" | md5sum -c -
+          echo "e4d2cee9d065f76113090442854112ce  tools/v41.py" | md5sum -c -
           python3 tools/v41.py
           git diff --stat
           git config user.email "ci@local"
@@ -99,6 +99,6 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
+          run: |
           tail -c 50000 build.log > tail.txt || echo 'no build.log' > tail.txt
           gh release create log-${{ github.run_number }} --title "log-${{ github.run_number }}" --notes-file tail.txt --prerelease || true
