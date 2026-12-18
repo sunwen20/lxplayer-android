@@ -51,17 +51,20 @@ jobs:
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Collect
+        if: success()
         run: |
           mkdir -p out2
           cp app/build/outputs/apk/debug/*.apk out2/LXPlayer.apk
           ls -lh out2
 
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: lxplayer-apk
           path: out2/*.apk
 
       - name: Publish release
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -71,12 +74,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Commit log on failure
+      - name: Dump build log on failure
         if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.email "ci@local"
-          git config user.name "ci"
-          cp build.log ci.log 2>/dev/null || true
-          git add -f ci.log || true
-          git commit -m "ci: log [skip ci]" || true
-          git push || true
+          tail -c 50000 build.log > tail.txt || echo 'no build.log' > tail.txt
+          gh release create log-${{ github.run_number }} --title "log-${{ github.run_number }}" --notes-file tail.txt --prerelease || true
