@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-# v45: 悬浮歌词（IslandService）增强
-#  1) 背景透明度可调（SP island_alpha，设置面板循环切换）
-#  2) 歌词文字加粗 + 深色投影，更清晰明显
-#  3) 歌词颜色可换（SP island_color，设置面板循环切换）
-#  4) 长按可拖动位置（SP island_x / island_y 持久化）
-#  5) 歌词字号可调（SP island_size，设置面板循环切换）
-# 依赖 v42/v43/v44 已注入 SP 存取；CI 顺序 v42 -> v43 -> v44 -> v45。
+# v45: island lyric overlay enhancements
+#  1) background alpha adjustable (SP island_alpha)
+#  2) lyric bold + shadow, clearer
+#  3) lyric color switchable (SP island_color)
+#  4) long-press drag, position persisted (SP island_x / island_y)
+#  5) lyric font size adjustable (SP island_size)
+# CI order: v42 -> v43 -> v44 -> v45.
 import io
 import pathlib
 import sys
@@ -20,11 +20,9 @@ MARK = 'island_color'
 def patch_island(src):
     pairs = []
 
-    # 1) imports: SharedPreferences / Typeface / MotionEvent
     pairs.append((
         'import android.content.Context;' + NL + 'import android.content.Intent;',
         'import android.content Context;'.replace(' Context', ' Context;') if False else
-        'import android.content Context;' if False else
         'import android.content.Context;' + NL + 'import android.content.Intent;'
         + NL + 'import android.content.SharedPreferences;'
     ))
@@ -39,7 +37,6 @@ def patch_island(src):
         'import android.view.MotionEvent;' + NL + 'import android.view.View;'
     ))
 
-    # 2) 字段
     pairs.append((
         '    private boolean expanded;' + NL + '    private boolean attached;',
         '    private boolean expanded;' + NL + '    private boolean attached;' + NL
@@ -48,7 +45,6 @@ def patch_island(src):
         + '    private int islandX = -1, islandY = -1;'
     ))
 
-    # 3) lp(): 左上锚点 + 恢复保存位置
     old = (
         '        p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;' + NL +
         '        p.y = statusBar() + dp(6);' + NL +
@@ -66,17 +62,15 @@ def patch_island(src):
     )
     pairs.append((old, new))
 
-    # 4) 背景：局部 bg 提为字段；颜色/透明度由 applyPrefs() 按 island_alpha 设置
     pairs.append((
         '        GradientDrawable bg = new GradientDrawable();',
         '        bg = new GradientDrawable();'
     ))
     pairs.append((
-        '        bg.setColor(0x80151726); // v41: 50% 透明',
-        '        // 背景颜色/透明度由 applyPrefs() 按 island_alpha 设置'
+        '        bg.setColor(0x80151726); // v41: 50% transparent',
+        '        // background color/alpha applied by applyPrefs() from island_alpha'
     ))
 
-    # 5) lrcTv 样式：加粗 + 投影；颜色/字号交给 applyPrefs
     old = (
         '        lrcTv = new TextView(this);' + NL +
         '        lrcTv.setTextColor(0xFFE9EDF9);' + NL +
@@ -104,14 +98,12 @@ def patch_island(src):
     )
     pairs.append((old, new))
 
-    # 6) setExpanded 字号：按设置基数，展开 +2
     pairs.append((
         '        lrcTv.setTextSize(e ? 18 : 16);',
         '        int base = getSharedPreferences("lx", MODE_PRIVATE).getInt("island_size", 16);' + NL +
         '        lrcTv.setTextSize(e ? base + 2 : base);'
     ))
 
-    # 7) 新增 applyPrefs / refreshPrefs / attachDrag（插在 refreshUi 前）
     old = '    private void refreshUi() {'
     new = (
         '    private void applyPrefs() {' + NL +
