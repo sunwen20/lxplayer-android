@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-# v50: lyric tri-color editor (now / past / future) in settings.
-#  Writes SP keys lrc_now / lrc_past / lrc_future; lyric pages read them on open.
-#  Script is pure ASCII; Chinese labels use \uXXXX escapes (Python decodes to UTF-8).
+# v50: lyric tri-color editor (past / now / future) in settings.
+#  Three buttons (played / playing / pending) share one 12-swatch palette.
+#  Tapping a button switches the palette to that state; tapping a swatch sets
+#  it. No RGB sliders. Writes SP keys lrc_past / lrc_now / lrc_future.
+#  Script pure ASCII; Chinese labels use \uXXXX escapes (Python decodes to UTF-8).
 import io
 import pathlib
 
@@ -53,14 +55,15 @@ def main():
     method = [
         '    private void pickLrcColors() {',
         '        final SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);',
-        '        final String[] keys = {"lrc_now", "lrc_past", "lrc_future"};',
-        '        final String[] labs = {"\u6b63\u5728\u5531", "\u5df2\u5531", "\u672a\u5531"};',
-        '        final int[] defs = {0xFFFF6B85, 0xFF7A86A8, 0xFFC4CCE6};',
+        '        final String[] keys = {"lrc_past", "lrc_now", "lrc_future"};',
+        '        final String[] labs = {"\u5df2\u64ad\u653e", "\u6b63\u5728\u64ad\u653e", "\u672a\u64ad\u653e"};',
+        '        final int[] defs = {0xFF7A86A8, 0xFFFF6B85, 0xFFC4CCE6};',
         '        final int[] cur = new int[3];',
         '        for (int k = 0; k < 3; k++) cur[k] = sp.getInt(keys[k], defs[k]);',
         '        final int[] sel = {0};',
         '        final int[] cols = {0xFFFFFFFF, 0xFFE9EDF9, 0xFFFFE9A8, 0xFF9FE8FF, 0xFFFFB3D1, 0xFFB6F2B0,',
         '                0xFFFFC98A, 0xFFFF8A8A, 0xFFC9A8FF, 0xFF8AF0E0, 0xFF8AB0FF, 0xFFB0B6C8};',
+        '        final Runnable[] sync = new Runnable[1];',
         '        ScrollView sv = new ScrollView(this);',
         '        LinearLayout box = new LinearLayout(this);',
         '        box.setOrientation(LinearLayout.VERTICAL);',
@@ -77,6 +80,14 @@ def main():
         '            tgt.addView(tbtns[k]);',
         '        }',
         '        box.addView(tgt);',
+        '        final TextView pv = new TextView(this);',
+        '        GradientDrawable pd = new GradientDrawable();',
+        '        pd.setCornerRadius(dp(10));',
+        '        pv.setBackground(pd);',
+        '        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(56), dp(56));',
+        '        pl.gravity = Gravity.CENTER;',
+        '        pv.setLayoutParams(pl);',
+        '        box.addView(pv);',
         '        GridLayout g = new GridLayout(this);',
         '        g.setColumnCount(4);',
         '        g.setRowCount(3);',
@@ -102,27 +113,10 @@ def main():
         '            g.addView(dot);',
         '        }',
         '        box.addView(g);',
-        '        final TextView pv = new TextView(this);',
-        '        GradientDrawable pd = new GradientDrawable();',
-        '        pd.setCornerRadius(dp(10));',
-        '        pv.setBackground(pd);',
-        '        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(56), dp(56));',
-        '        pl.gravity = Gravity.CENTER;',
-        '        pv.setLayoutParams(pl);',
-        '        box.addView(pv);',
-        '        final SeekBar sr = new SeekBar(this);',
-        '        final SeekBar sg = new SeekBar(this);',
-        '        final SeekBar sb2 = new SeekBar(this);',
-        '        sr.setMax(255); sg.setMax(255); sb2.setMax(255);',
-        '        box.addView(sr); box.addView(sg); box.addView(sb2);',
-        '        final Runnable[] sync = new Runnable[1];',
         '        sync[0] = new Runnable() {',
         '            public void run() {',
         '                int c = cur[sel[0]];',
         '                pv.setBackgroundColor(c);',
-        '                sr.setProgress(Color.red(c));',
-        '                sg.setProgress(Color.green(c));',
-        '                sb2.setProgress(Color.blue(c));',
         '                for (int k = 0; k < 3; k++) tbtns[k].setAlpha(k == sel[0] ? 1f : 0.45f);',
         '                for (int i = 0; i < cols.length; i++) {',
         '                    GradientDrawable dg = (GradientDrawable) dots[i].getBackground();',
@@ -130,17 +124,6 @@ def main():
         '                }',
         '            }',
         '        };',
-        '        View.OnSeekBarChangeListener rgb = new View.OnSeekBarChangeListener() {',
-        '            public void onProgressChanged(SeekBar s, int p, boolean f) {',
-        '                cur[sel[0]] = Color.rgb(sr.getProgress(), sg.getProgress(), sb2.getProgress());',
-        '                pv.setBackgroundColor(cur[sel[0]]);',
-        '            }',
-        '            public void onStartTrackingTouch(SeekBar s) {}',
-        '            public void onStopTrackingTouch(SeekBar s) {}',
-        '        };',
-        '        sr.setOnSeekBarChangeListener(rgb);',
-        '        sg.setOnSeekBarChangeListener(rgb);',
-        '        sb2.setOnSeekBarChangeListener(rgb);',
         '        sv.addView(box);',
         '        sync[0].run();',
         '        AlertDialog.Builder bld = new AlertDialog.Builder(this);',
