@@ -56,6 +56,7 @@ jobs:
           python3 tools/v42.py
           python3 tools/v43.py
           python3 tools/v44.py
+          python3 tools/v45.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
