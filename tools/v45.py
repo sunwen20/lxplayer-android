@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 # v45: island lyric overlay enhancements
-#  1) background alpha adjustable (SP island_alpha)
-#  2) lyric bold + shadow, clearer
-#  3) lyric color switchable (SP island_color)
+#  1) background alpha adjustable (SP island_alpha, default 30%)
+#  2) lyric bold + dark shadow, clearer and more visible
+#  3) lyric color switchable (SP island_color, cycled in settings)
 #  4) long-press drag, position persisted (SP island_x / island_y)
-#  5) lyric font size adjustable (SP island_size)
-# CI order: v42 -> v43 -> v44 -> v45.
+#  5) lyric font size adjustable (SP island_size, cycled in settings)
+# Depends on v42/v43/v44 SP access. CI order: v42 -> v43 -> v44 -> v45.
 import io
 import pathlib
 import sys
@@ -16,13 +16,26 @@ MAIN = ROOT / 'app/src/main/java/com/local/lxplayer/MainActivity.java'
 NL = chr(10)
 MARK = 'island_color'
 
+# Chinese labels built from codepoints to keep this script pure ASCII.
+C_LYRIC = chr(0x6b4c) + chr(0x8bcd)
+C_COLOR = chr(0x989c) + chr(0x8272)
+C_SIZE = chr(0x5b57) + chr(0x53f7)
+C_BG = chr(0x80cc) + chr(0x666f)
+C_ALPHA = chr(0x900f) + chr(0x660e)
+C_DONE = chr(0x5df2) + chr(0x66f4) + chr(0x6362)
+LBL_COLOR = C_LYRIC + C_COLOR
+LBL_COLOR_T = LBL_COLOR + C_DONE
+LBL_SIZE = C_LYRIC + C_SIZE
+LBL_ALPHA = C_BG + C_ALPHA
+
 
 def patch_island(src):
     pairs = []
 
+    # 1) imports: SharedPreferences / Typeface / MotionEvent
     pairs.append((
-        'import android.content.Context;' + NL + 'import android.content.Intent;',
         'import android.content Context;'.replace(' Context', ' Context;') if False else
+        'import android.content.Context;' + NL + 'import android.content.Intent;',
         'import android.content.Context;' + NL + 'import android.content.Intent;'
         + NL + 'import android.content.SharedPreferences;'
     ))
@@ -37,6 +50,7 @@ def patch_island(src):
         'import android.view.MotionEvent;' + NL + 'import android.view.View;'
     ))
 
+    # 2) fields
     pairs.append((
         '    private boolean expanded;' + NL + '    private boolean attached;',
         '    private boolean expanded;' + NL + '    private boolean attached;' + NL
@@ -45,6 +59,7 @@ def patch_island(src):
         + '    private int islandX = -1, islandY = -1;'
     ))
 
+    # 3) lp(): top-left anchor + restore saved position
     old = (
         '        p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;' + NL +
         '        p.y = statusBar() + dp(6);' + NL +
@@ -62,15 +77,17 @@ def patch_island(src):
     )
     pairs.append((old, new))
 
+    # 4) bg: local var promoted to field; color/alpha set by applyPrefs()
     pairs.append((
         '        GradientDrawable bg = new GradientDrawable();',
         '        bg = new GradientDrawable();'
     ))
     pairs.append((
-        '        bg.setColor(0x80151726); // v41: 50% transparent',
+        '        bg.setColor(0x80151726); // v41: 50% ' + C_ALPHA,
         '        // background color/alpha applied by applyPrefs() from island_alpha'
     ))
 
+    # 5) lrcTv style: bold + shadow; color/size handled by applyPrefs
     old = (
         '        lrcTv = new TextView(this);' + NL +
         '        lrcTv.setTextColor(0xFFE9EDF9);' + NL +
@@ -98,12 +115,14 @@ def patch_island(src):
     )
     pairs.append((old, new))
 
+    # 6) setExpanded size: base from settings, expanded +2
     pairs.append((
         '        lrcTv.setTextSize(e ? 18 : 16);',
         '        int base = getSharedPreferences("lx", MODE_PRIVATE).getInt("island_size", 16);' + NL +
         '        lrcTv.setTextSize(e ? base + 2 : base);'
     ))
 
+    # 7) insert applyPrefs / refreshPrefs / attachDrag before refreshUi
     old = '    private void refreshUi() {'
     new = (
         '    private void applyPrefs() {' + NL +
@@ -183,7 +202,7 @@ def patch_main(src):
     block = (
         anchor + NL +
         '        LinearLayout rowLc = row();' + NL +
-        '        rowLc.addView(btn("\u6b4c\u8bcd\u989c\u8272", new View.OnClickListener() {' + NL +
+        '        rowLc.addView(btn("' + LBL_COLOR + '", new View.OnClickListener() {' + NL +
         '            public void onClick(View v) {' + NL +
         '                int[] cols = {0xFFE9EDF9, 0xFFFFE9A8, 0xFF9FE8FF, 0xFFFFB3D1, 0xFFB6F2B0, 0xFFFFC98A};' + NL +
         '                SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);' + NL +
@@ -193,10 +212,10 @@ def patch_main(src):
         '                int nc = cols[(idx + 1) % cols.length];' + NL +
         '                sp.edit().putInt("island_color", nc).apply();' + NL +
         '                IslandService.refreshPrefs();' + NL +
-        '                toast("\u6b4c\u8bcd\u989c\u8272\u5df2\u66f4\u6362");' + NL +
+        '                toast("' + LBL_COLOR_T + '");' + NL +
         '            }' + NL +
         '        }), lp1());' + NL +
-        '        rowLc.addView(btn("\u6b4c\u8bcd\u5b57\u53f7", new View.OnClickListener() {' + NL +
+        '        rowLc.addView(btn("' + LBL_SIZE + '", new View.OnClickListener() {' + NL +
         '            public void onClick(View v) {' + NL +
         '                int[] sizes = {14, 16, 19};' + NL +
         '                SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);' + NL +
@@ -206,10 +225,10 @@ def patch_main(src):
         '                int ns = sizes[(idx + 1) % sizes.length];' + NL +
         '                sp.edit().putInt("island_size", ns).apply();' + NL +
         '                IslandService.refreshPrefs();' + NL +
-        '                toast("\u6b4c\u8bcd\u5b57\u53f7 " + ns + "sp");' + NL +
+        '                toast("' + LBL_SIZE + ' " + ns + "sp");' + NL +
         '            }' + NL +
         '        }), lp1());' + NL +
-        '        rowLc.addView(btn("\u80cc\u666f\u900f\u660e", new View.OnClickListener() {' + NL +
+        '        rowLc.addView(btn("' + LBL_ALPHA + '", new View.OnClickListener() {' + NL +
         '            public void onClick(View v) {' + NL +
         '                int[] alphas = {15, 30, 50, 70};' + NL +
         '                SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);' + NL +
@@ -219,7 +238,7 @@ def patch_main(src):
         '                int na = alphas[(idx + 1) % alphas.length];' + NL +
         '                sp.edit().putInt("island_alpha", na).apply();' + NL +
         '                IslandService.refreshPrefs();' + NL +
-        '                toast("\u80cc\u666f\u900f\u660e " + na + "%");' + NL +
+        '                toast("' + LBL_ALPHA + ' " + na + "%");' + NL +
         '            }' + NL +
         '        }), lp1());' + NL +
         '        root.addView(rowLc);'
