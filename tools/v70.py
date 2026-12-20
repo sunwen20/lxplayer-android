@@ -58,10 +58,13 @@ else:
         "                rp.setStrokeWidth(2.2f * dens);",
         "                rp.setStrokeWidth(3.0f * dens);")
 
-    # 4) 只有歌名（无歌词）时不高亮跳动
+    # 4) 只有歌名（无歌词）时不高亮跳动（只改 refreshUi 里那一处，
+    #    lrcAnim 里也有同名调用，那里没有 hasLrc，不能动）
     s = must_replace(
         s,
+        "        lrcTv.setLrcText(hasLrc ? l : t);\n"
         "        lrcTv.setLineFrac(MainActivity.sLineFrac());",
+        "        lrcTv.setLrcText(hasLrc ? l : t);\n"
         "        lrcTv.setLineFrac(hasLrc ? MainActivity.sLineFrac() : -1f);")
 
     io.open(ISLAND, "w", encoding="utf-8").write(s)
