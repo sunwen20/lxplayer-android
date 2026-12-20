@@ -1,131 +1,155 @@
-# -*- coding: utf-8 -*-
-"""v68: 悬浮歌词氛围升级——放大模糊残影衬字、逐句交叉淡入淡出、青蓝同心圆水波背景、文字辉光。版本 5.1。"""
-F = "app/src/main/java/com/local/lxplayer/IslandService.java"
-G = "app/build.gradle"
+#!/usr/bin/env python3
+# v68: 悬浮歌词氛围化
+#  - 放大模糊青蓝残影衬字 (ghost text)
+#  - 逐句交叉淡入淡出 (old line up-shift + new line enter)
+#  - 青蓝同心圆水波涟漪背景 + 中心径向辉光
+#  - 活动词辉光
+# 全透明时不画涟漪、不持续刷新，且无残留边框。
+# 注意：所有方法替换均用“方法签名 + 大括号配对”定位，避免命中
+# LightGlowView 中同名的 onDraw/onMeasure。
+import io, os, re
 
-s = open(F, encoding="utf-8").read()
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ISLAND = os.path.join(ROOT, "app/src/main/java/com/local/lxplayer/IslandService.java")
+GRADLE = os.path.join(ROOT, "app/build.gradle")
 
-# ---------- 1. imports ----------
-a = "import android.graphics.Color;\n"
-assert a in s
-s = s.replace(a, a + "import android.graphics.BlurMaskFilter;\n", 1)
-a = "import android.graphics.LinearGradient;\n"
-assert a in s
-s = s.replace(a, a + "import android.graphics.RadialGradient;\nimport android.graphics.Path;\n", 1)
-a = "import android.os.Looper;\n"
-assert a in s
-s = s.replace(a, a + "import android.os.SystemClock;\n", 1)
+s = io.open(ISLAND, encoding="utf-8").read()
 
-# ---------- 2. 背景换成带涟漪的 RippleBg ----------
-a = "        bg = new GradientDrawable();\n"
-assert a in s
-s = s.replace(a, "        bg = new RippleBg();\n", 1)
+def must_replace(src, old, new, count=1):
+    if old not in src:
+        raise SystemExit("anchor not found: %r" % old[:80])
+    return src.replace(old, new, count)
 
-# ---------- 3. 新增 RippleBg 内部类（插在 WaveLrcView 前） ----------
-anchor = "    private static class WaveLrcView extends View {"
-assert anchor in s
-RIPPLE = '''    /** v68：悬浮窗背景——基础圆角底色之上叠加青蓝同心圆水波与径向辉光。 */
-    private class RippleBg extends GradientDrawable {
-        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+def replace_method(src, marker, replacement):
+    """从 marker（含 @Override 与方法签名的那一行）开始，按大括号配对
+    替换整个方法（含注解行与结束花括号）。"""
+    # 用 rfind：LightGlowView 也有同名 onDraw，WaveLrcView 是最后一个类，
+    # 其方法才是我们要替换的目标。
+    i = src.rfind(marker)
+    if i < 0:
+        raise SystemExit("marker not found: %r" % marker)
+    b = src.index("{", i)
+    depth = 0
+    j = b
+    while j < len(src):
+        ch = src[j]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                end = j + 1
+                break
+        j += 1
+    else:
+        raise SystemExit("unbalanced braces for %r" % marker)
+    return src[:i] + replacement + src[end:]
+
+if "class RippleBg" in s:
+    print("v68 already applied to IslandService")
+else:
+    # ---- imports ----
+    s = must_replace(
+        s,
+        "import android.graphics.LinearGradient;\n",
+        "import android.graphics.BlurMaskFilter;\n"
+        "import android.graphics.LinearGradient;\n"
+        "import android.graphics.Path;\n"
+        "import android.graphics.RadialGradient;\n")
+    s = must_replace(
+        s,
+        "import android.os.Looper;\n",
+        "import android.os.Looper;\nimport android.os.SystemClock;\n")
+
+    # ---- root background -> RippleBg ----
+    s = must_replace(s, "        bg = new GradientDrawable();\n",
+                     "        bg = new RippleBg(this);\n")
+
+    # ---- RippleBg inner class (insert before WaveLrcView) ----
+    ripple = '''    private class RippleBg extends GradientDrawable {
+        private final Paint rp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path clip = new Path();
-
-        RippleBg() {
-            ring.setStyle(Paint.Style.STROKE);
-            ring.setStrokeWidth(dp(1.4f));
+        private final float dens;
+        RippleBg(Context c) {
+            dens = c.getResources().getDisplayMetrics().density;
         }
-
-        @Override public void draw(Canvas c) {
-            super.draw(c);
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
             int w = getBounds().width(), h = getBounds().height();
             if (w <= 0 || h <= 0) return;
-            int baseA = getColor() >>> 24;
-            float vis = baseA / 255f;
-            if (vis <= 0.01f) return; // 全透明时不画涟漪，也不持续刷新
+            int alpha = getColor() >>> 24;
+            // 全透明：不画涟漪、不持续刷新，也不留任何边框线
+            if (alpha <= 1) return;
             float cx = w / 2f, cy = h / 2f;
-            float maxR = (float) Math.hypot(w, h) / 2f;
-            float rad = getCornerRadius();
+            float r = Math.min(w, h) / 2f;
             clip.reset();
-            clip.addRoundRect(0, 0, w, h, rad, rad, Path.Direction.CW);
-            c.save();
-            c.clipPath(clip);
-            glow.setShader(new RadialGradient(cx, cy, 0f, cx, cy, maxR,
-                    new int[]{(int) (0x2A * vis) << 24 | 0x14B8A6, 0x0014B8A6},
-                    null, Shader.TileMode.CLAMP));
-            c.drawRect(0, 0, w, h, glow);
+            clip.addRoundRect(0, 0, w, h, 40 * dens, 40 * dens, Path.Direction.CW);
+            canvas.save();
+            canvas.clipPath(clip);
+            RadialGradient rg = new RadialGradient(cx, cy, 0f, cx, cy,
+                    Math.max(w, h) * 0.78f,
+                    new int[]{0x5522D3EE, 0x222DD4BF, 0x002DD4BF},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+            rp.setShader(rg);
+            rp.setStyle(Paint.Style.FILL);
+            rp.setAlpha(alpha);
+            canvas.drawRect(0, 0, w, h, rp);
             long t = SystemClock.uptimeMillis();
-            float tt = (t % 4200L) / 4200f;
             for (int k = 0; k < 3; k++) {
-                float p = (tt + k / 3f) % 1f;
-                float r = p * maxR;
-                int a = (int) (42 * (1f - p) * vis);
-                ring.setColor((a << 24) | 0x2DD4BF);
-                c.drawCircle(cx, cy, r, ring);
+                float ph = ((t / 4200f) + k / 3f) % 1f;
+                float rr = r * (0.5f + ph * 1.5f);
+                int a = (int) (alpha * (1f - ph) * 0.32f);
+                if (a <= 2) continue;
+                rp.setShader(null);
+                rp.setStyle(Paint.Style.STROKE);
+                rp.setStrokeWidth(2.2f * dens);
+                rp.setColor(0xFF22D3EE);
+                rp.setAlpha(a);
+                canvas.drawCircle(cx, cy, rr, rp);
             }
-            c.restore();
+            canvas.restore();
             invalidateSelf();
         }
     }
 
-'''
-s = s.replace(anchor, RIPPLE + anchor, 1)
+    private static class WaveLrcView extends View {'''
+    s = must_replace(s, "    private static class WaveLrcView extends View {", ripple)
 
-# ---------- 4. WaveLrcView 字段：交叉淡入淡出 ----------
-a = "        private float ampPx = 0f;\n"
-assert a in s
-s = s.replace(a, a + '''        private String oldText = "";
-        private long fadeStart = 0L;
-        private static final long FADE = 360L;
-        private final Paint ghostPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-''', 1)
+    # ---- extra fields ----
+    s = must_replace(
+        s,
+        "        private final float scaledDensity;\n",
+        "        private final float scaledDensity;\n"
+        "        private String oldText = \"\";\n"
+        "        private long fadeStart = 0L;\n"
+        "        private static final long FADE = 360L;\n"
+        "        private final Paint ghostPaint = new Paint(Paint.ANTI_ALIAS_FLAG);\n")
 
-# ---------- 5. setLrcText 记录旧句 ----------
-a = "        void setLrcText(String t) { text = t == null ? \"\" : t; requestLayout(); invalidate(); }\n"
-assert a in s
-s = s.replace(a, '''        void setLrcText(String t) {
-            t = t == null ? "" : t;
-            if (!t.equals(text)) {
-                if (text.length() > 0 && t.length() > 0) {
-                    oldText = text;
-                    fadeStart = SystemClock.uptimeMillis();
-                } else {
-                    oldText = "";
-                }
-                text = t;
-            }
-            requestLayout();
-            invalidate();
-        }
-''', 1)
+    # ---- setLrcText: record previous line for crossfade ----
+    s = must_replace(
+        s,
+        "        void setLrcText(String t) { text = t == null ? \"\" : t; requestLayout(); invalidate(); }",
+        "        void setLrcText(String t) {\n"
+        "            String nt = t == null ? \"\" : t;\n"
+        "            if (!nt.equals(text)) {\n"
+        "                oldText = text;\n"
+        "                fadeStart = SystemClock.uptimeMillis();\n"
+        "            }\n"
+        "            text = nt;\n"
+        "            requestLayout();\n"
+        "            invalidate();\n"
+        "        }")
 
-# ---------- 6. onMeasure 兼容新旧两句宽度 ----------
-old_meas = '''        @Override protected void onMeasure(int wms, int hms) {
-            float tw = 0f;
-            if (text.length() > 0) {
-                int act = activeIndex();
-                int n0 = text.length();
-                int[] g0 = act >= 0 ? groups() : null;
-                int w0 = act >= 0 ? g0[act] : -1;
-                int e0 = act >= 0 ? Words.endOf(g0, act, n0) : -1;
-                for (int i = 0; i < n0; i++) {
-                    paint.setTextSize(textPx * (act >= 0 && i >= w0 && i < e0 ? HL : 1f));
-                    tw += paint.measureText(text, i, i + 1);
-                }
-                paint.setTextSize(textPx);
-            }
-            int w = (int) Math.min(tw + 10 * density, maxWidthPx > 0 ? maxWidthPx : tw + 10 * density);
-            int h = (int) (textPx * 1.6f + 16 * density);
-            setMeasuredDimension(w, h);
-        }'''
-new_meas = '''        private float lineWidth(String s, int act) {
+    # ---- helpers + new onMeasure ----
+    helpers = '''        private float lineWidth(String s, int act) {
             if (s == null || s.length() == 0) return 0f;
-            int n0 = s.length();
-            int[] g0 = act >= 0 ? groups() : null;
-            int w0 = act >= 0 ? g0[act] : -1;
-            int e0 = act >= 0 ? Words.endOf(g0, act, n0) : -1;
+            int n = s.length();
+            int[] g = act >= 0 ? groups() : null;
+            int ws = act >= 0 ? g[act] : -1;
+            int we = act >= 0 ? Words.endOf(g, act, n) : -1;
             float tw = 0f;
-            for (int i = 0; i < n0; i++) {
-                paint.setTextSize(textPx * (act >= 0 && i >= w0 && i < e0 ? HL : 1f));
+            for (int i = 0; i < n; i++) {
+                paint.setTextSize(textPx * (ws >= 0 && i >= ws && i < we ? HL : 1f));
                 tw += paint.measureText(s, i, i + 1);
             }
             paint.setTextSize(textPx);
@@ -133,51 +157,62 @@ new_meas = '''        private float lineWidth(String s, int act) {
         }
 
         private float plainWidth(String s) {
+            if (s == null || s.length() == 0) return 0f;
             paint.setTextSize(textPx);
-            float tw = 0f;
-            for (int i = 0; i < s.length(); i++) tw += paint.measureText(s, i, i + 1);
-            return tw;
+            return paint.measureText(s);
         }
 
-        @Override protected void onMeasure(int wms, int hms) {
-            float tw = lineWidth(text, activeIndex());
-            if (oldText != null && oldText.length() > 0) tw = Math.max(tw, plainWidth(oldText));
-            int w = (int) Math.min(tw + 10 * density, maxWidthPx > 0 ? maxWidthPx : tw + 10 * density);
-            int h = (int) (textPx * 1.6f + 16 * density);
-            setMeasuredDimension(w, h);
-        }'''
-assert old_meas in s
-s = s.replace(old_meas, new_meas, 1)
+        private void drawLine(Canvas c, String s, float x0, float base,
+                              int act, int ws, int we, float alpha) {
+            int n = s.length();
+            if (n == 0 || alpha <= 0.01f) return;
+            float x = x0;
+            for (int i = 0; i < n; i++) {
+                boolean on = ws >= 0 && i >= ws && i < we;
+                paint.setTextSize(textPx * (on ? HL : 1f));
+                float dy = 0f;
+                if (on) {
+                    dy = -(0.5f + 0.5f * (float) Math.sin(phase * 2.6f)) * ampPx * 1.6f;
+                    paint.setColor(withAlpha(hlColor, (int) (0xFF * alpha)));
+                    paint.setShadowLayer(8 * density, 0, 0,
+                            withAlpha(hlColor, (int) (0x66 * alpha)));
+                } else {
+                    int col;
+                    if (ws >= 0 && i < ws) {
+                        col = withAlpha(pastColor, (int) (0xCC * alpha));
+                    } else {
+                        col = withAlpha(baseColor,
+                                act >= 0 ? (int) (0xF0 * alpha) : (int) (0xFF * alpha));
+                    }
+                    paint.setColor(col);
+                    paint.setShadowLayer(3 * density, 0, density,
+                            withAlpha(0xCC000000, (int) (0xCC * alpha)));
+                }
+                c.drawText(s, i, i + 1, x, base + dy, paint);
+                x += paint.measureText(s, i, i + 1);
+            }
+            paint.setTextSize(textPx);
+            paint.setShadowLayer(3 * density, 0, density, 0xCC000000);
+        }
 
-# ---------- 7. onDraw 重写：残影 + 交叉淡入淡出 ----------
-old_draw_start = "        @Override protected void onDraw(Canvas canvas) {\n"
-idx = s.find(old_draw_start)
-assert idx >= 0
-end_marker = "\n    }\n}"
-j = s.find(end_marker, idx)
-assert j >= 0
-new_draw = '''        private void drawGhost(Canvas c, String s, float base, float tw, float p) {
-            if (s.length() == 0 || p <= 0.01f) return;
-            float cx = getWidth() / 2f;
-            float[] scales = {1.55f, 2.15f};
-            float[] blurs = {13f, 26f};
-            float[] alphas = {0.16f, 0.08f};
+        private void drawGhost(Canvas c, String s, float base, float p) {
+            if (s == null || s.length() == 0 || p <= 0.01f) return;
+            float[] scales = {1.45f, 1.85f};
+            float[] blurs = {10f, 18f};
+            float[] alphas = {0.18f, 0.09f};
             for (int k = 0; k < 2; k++) {
                 ghostPaint.setTypeface(Typeface.DEFAULT_BOLD);
                 ghostPaint.setTextSize(textPx);
-                ghostPaint.setShader(new LinearGradient(0, 0, tw, 0,
+                ghostPaint.setMaskFilter(new BlurMaskFilter(
+                        blurs[k] * density, BlurMaskFilter.Blur.NORMAL));
+                ghostPaint.setShader(new LinearGradient(0, -textPx, 0, textPx,
                         0xFF22D3EE, 0xFF2DD4BF, Shader.TileMode.CLAMP));
-                ghostPaint.setMaskFilter(new BlurMaskFilter(blurs[k] * density, BlurMaskFilter.Blur.NORMAL));
                 ghostPaint.setAlpha((int) (255 * alphas[k] * p));
                 c.save();
-                c.translate(cx, base);
+                c.translate(getWidth() / 2f, base);
                 c.scale(scales[k], scales[k]);
-                c.translate(-tw / 2f, 0f);
-                float gx = 0f;
-                for (int i = 0; i < s.length(); i++) {
-                    c.drawText(s, i, i + 1, gx, 0f, ghostPaint);
-                    gx += ghostPaint.measureText(s, i, i + 1);
-                }
+                float w = ghostPaint.measureText(s);
+                c.drawText(s, -w / 2f, 0f, ghostPaint);
                 c.restore();
             }
             ghostPaint.setMaskFilter(null);
@@ -185,45 +220,35 @@ new_draw = '''        private void drawGhost(Canvas c, String s, float base, flo
             ghostPaint.setAlpha(255);
         }
 
-        private void drawLine(Canvas c, String s, float x0, float base, int act,
-                              int ws0, int we0, float alphaMul) {
-            int nn = s.length();
-            float cx = x0;
-            for (int i = 0; i < nn; i++) {
-                boolean on = ws0 >= 0 && i >= ws0 && i < we0;
-                paint.setTextSize(textPx * (on ? HL : 1f));
-                float dy = 0f;
-                int col;
-                int a;
-                if (on) {
-                    dy = -(0.5f + 0.5f * (float) Math.sin(phase * 2.6f)) * ampPx * 1.6f;
-                    col = hlColor;
-                    a = 0x66;
-                    paint.setShadowLayer(8 * density, 0, 0, withAlpha(hlColor, (int) (a * alphaMul)));
-                } else {
-                    if (ws0 >= 0 && i < ws0) {
-                        col = pastColor;
-                        a = 0xCC;
-                    } else {
-                        col = baseColor;
-                        a = act >= 0 ? 0xF0 : 0xFF;
-                    }
-                    paint.setShadowLayer(3 * density, 0, density, 0xCC000000);
-                }
-                paint.setColor(withAlpha(col, (int) (a * alphaMul)));
-                float adv = paint.measureText(s, i, i + 1);
-                c.drawText(s, i, i + 1, cx, base + dy, paint);
-                cx += adv;
-            }
-        }
+        @Override protected void onMeasure(int wms, int hms) {
+            float cur = text.length() > 0 ? lineWidth(text, activeIndex()) : 0f;
+            float old = oldText.length() > 0 ? plainWidth(oldText) : 0f;
+            // 给放大模糊残影预留横向空间，避免被 View 边界硬切
+            float ghostW = plainWidth(text) * 1.85f;
+            float need = Math.max(Math.max(cur, old), ghostW);
+            int w = (int) Math.min(need + 16 * density,
+                    maxWidthPx > 0 ? maxWidthPx : need + 16 * density);
+            int h = (int) (textPx * 2.1f + 22 * density);
+            setMeasuredDimension(w, h);
+        }'''
+    s = replace_method(
+        s,
+        "        @Override protected void onMeasure(int wms, int hms) {",
+        helpers)
 
-        @Override protected void onDraw(Canvas canvas) {
+    # ---- new onDraw: crossfade + ghost + word bounce ----
+    new_draw = '''        @Override protected void onDraw(Canvas canvas) {
             int n = text.length();
             if (n == 0 || textPx <= 0) return;
             int w = getWidth(), h = getHeight();
             long now = SystemClock.uptimeMillis();
-            float p = oldText.length() > 0 ? Math.min(1f, (now - fadeStart) / (float) FADE) : 1f;
-            if (p < 1f) postInvalidateOnAnimation(); else oldText = "";
+            float p = oldText.length() > 0
+                    ? Math.min(1f, (now - fadeStart) / (float) FADE) : 1f;
+            if (p < 1f) {
+                postInvalidateOnAnimation();
+            } else {
+                oldText = "";
+            }
 
             int act = activeIndex();
             int[] gs2 = act >= 0 ? groups() : null;
@@ -234,31 +259,30 @@ new_draw = '''        private void drawGhost(Canvas c, String s, float base, flo
             float x = (w - total) / 2f;
             float base = h / 2f - (paint.ascent() + paint.descent()) / 2f;
 
-            // 放大模糊的青蓝残影衬字
-            drawGhost(canvas, text, base, total, p);
-
-            // 旧句淡出并轻微上移
+            drawGhost(canvas, text, base, p);
             if (oldText.length() > 0 && p < 1f) {
                 float ow = plainWidth(oldText);
                 float ox = (w - ow) / 2f;
-                drawLine(canvas, oldText, ox, base - p * 10 * density, -1, -1, -1, 1f - p);
+                drawLine(canvas, oldText, ox, base - p * 10 * density,
+                        -1, -1, -1, 1f - p);
             }
-            // 新句淡入并轻微上浮
             float enter = (1f - p) * 8 * density;
             drawLine(canvas, text, x, base + enter, act, ws0, we0, p);
 
             paint.setTextSize(textPx);
             paint.setShadowLayer(3 * density, 0, density, 0xCC000000);
-        }
-'''
-s = s[:idx] + new_draw + s[j:]
+        }'''
+    s = replace_method(
+        s,
+        "        @Override protected void onDraw(Canvas canvas) {",
+        new_draw)
 
-open(F, "w", encoding="utf-8").write(s)
+    io.open(ISLAND, "w", encoding="utf-8").write(s)
+    print("v68 patched ok")
 
-# ---------- 8. 版本 ----------
-g = open(G, encoding="utf-8").read()
-assert "versionCode 40" in g and "// v67" in g
-g = g.replace("        versionCode 40", "        versionCode 41")
-g = g.replace('        versionName "5.0" // v67', '        versionName "5.1" // v68')
-open(G, "w", encoding="utf-8").write(g)
-print("v68 patched ok")
+# ---- version bump ----
+g = io.open(GRADLE, encoding="utf-8").read()
+g = re.sub(r'versionCode \d+', 'versionCode 41', g)
+g = re.sub(r'versionName "[^"]*"', 'versionName "5.1" // v68', g)
+io.open(GRADLE, "w", encoding="utf-8").write(g)
+print("gradle -> 41 / 5.1")
