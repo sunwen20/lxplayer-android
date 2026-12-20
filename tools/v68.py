@@ -70,14 +70,21 @@ else:
         private final Paint rp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path clip = new Path();
         private final float dens;
+        // 背景色 alpha 由 setColor(int) 记录（getColor() 在新版 SDK 返回 ColorStateList，
+        // 且 Drawable 自身 alpha 与填充色 alpha 相互独立，不能用 getAlpha() 代替）。
+        private int curAlpha = 0;
         RippleBg(Context c) {
             dens = c.getResources().getDisplayMetrics().density;
         }
-        @Override protected void onDraw(Canvas canvas) {
+        @Override public void setColor(int color) {
+            curAlpha = color >>> 24;
+            super.setColor(color);
+        }
+        @Override public void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             int w = getBounds().width(), h = getBounds().height();
             if (w <= 0 || h <= 0) return;
-            int alpha = getColor() >>> 24;
+            int alpha = curAlpha;
             // 全透明：不画涟漪、不持续刷新，也不留任何边框线
             if (alpha <= 1) return;
             float cx = w / 2f, cy = h / 2f;
@@ -86,7 +93,7 @@ else:
             clip.addRoundRect(0, 0, w, h, 40 * dens, 40 * dens, Path.Direction.CW);
             canvas.save();
             canvas.clipPath(clip);
-            RadialGradient rg = new RadialGradient(cx, cy, 0f, cx, cy,
+            RadialGradient rg = new RadialGradient(cx, cy,
                     Math.max(w, h) * 0.78f,
                     new int[]{0x5522D3EE, 0x222DD4BF, 0x002DD4BF},
                     new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
