@@ -78,8 +78,8 @@ io.open(p, "w", encoding="utf-8").write(s)
 
 g = os.path.join(ROOT, "app/build.gradle")
 t = io.open(g, encoding="utf-8").read()
-t2 = re.sub(r"versionCode\\s+55", "versionCode 56", t, count=1)
-t2 = re.sub(r'versionName\\s+"6\\.5"', 'versionName "6.6"', t2, count=1)
+t2 = re.sub(r"versionCode\s+55", "versionCode 56", t, count=1)
+t2 = re.sub(r'versionName\s+"6\.5"', 'versionName "6.6"', t2, count=1)
 if t2 == t:
     raise SystemExit("v83 anchor missing: gradle version")
 io.open(g, "w", encoding="utf-8").write(t2)
