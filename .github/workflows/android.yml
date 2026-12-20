@@ -86,6 +86,10 @@ jobs:
           python3 tools/v71.py
           python3 tools/v72.py
           python3 tools/v73.py
+          base64 -d tools/v74.py.b64 | gunzip > tools/v74.py
+          python3 tools/v74.py
+          base64 -d tools/v75.py.b64 | gunzip > tools/v75.py
+          python3 tools/v75.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
