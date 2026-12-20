@@ -102,6 +102,7 @@ jobs:
           python3 tools/v86.py
           curl -fsSL "https://aka.doubaocdn.com/s/8j2ag60xeb" -o tools/v87.py && python3 tools/v87.py
           curl -fsSL "https://aka.doubaocdn.com/s/AUkhCGWVk3" -o tools/v88.py && python3 tools/v88.py
+          python3 tools/v89.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
