@@ -80,8 +80,9 @@ else:
             curAlpha = color >>> 24;
             super.setColor(color);
         }
-        @Override public void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
+        // GradientDrawable 是 Drawable，绘制回调是 draw(Canvas)，不是 View 的 onDraw。
+        @Override public void draw(Canvas canvas) {
+            super.draw(canvas);
             int w = getBounds().width(), h = getBounds().height();
             if (w <= 0 || h <= 0) return;
             int alpha = curAlpha;
