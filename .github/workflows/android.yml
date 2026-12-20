@@ -80,6 +80,8 @@ jobs:
           python3 tools/v66.py
           base64 -d tools/v67.py.b64 | gunzip > tools/v67.py
           python3 tools/v67.py
+          python3 tools/v68.py
+          python3 tools/v69.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
