@@ -113,6 +113,7 @@ jobs:
           curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/Qd3OZOKIKe" -o tools/v96.py && python3 tools/v96.py
           curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/4ut42GWWKh" -o tools/v97.py && python3 tools/v97.py
           curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/WUH4cDrCQT" -o tools/v98.py && python3 tools/v98.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/obMTRe5URI" -o tools/v99.py && python3 tools/v99.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
