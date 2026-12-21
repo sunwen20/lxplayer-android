@@ -1,0 +1,175 @@
+name: release
+
+on:
+  push:
+    branches: [ release ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Gradle
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle-8.7-bin.zip
+          echo "$PWD/gradle-8.7/bin" >> $GITHUB_PATH
+
+      - name: Install SDK bits
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+
+      - name: Apply pending patches
+        run: |
+          exec > >(tee patch.log) 2>&1
+          python3 tools/age_presets.py
+          python3 tools/eq_v33.py
+          base64 -d tools/v34.py.b64 | gunzip > tools/v34.py
+          python3 tools/v34.py
+          base64 -d tools/v35.py.b64 | gunzip > tools/v35.py
+          python3 tools/v35.py
+          base64 -d tools/v36.py.b64 | gunzip > tools/v36.py
+          python3 tools/v36.py
+          base64 -d tools/v37.py.b64 | gunzip > tools/v37.py
+          python3 tools/v37.py
+          base64 -d tools/v38.py.b64 | gunzip > tools/v38.py
+          python3 tools/v38.py
+          sed -i 's/VZTYBo+kore67/VZTYBo+mkre67/' tools/v39.py.b64
+          base64 -d tools/v39.py.b64 | gunzip > tools/v39.py
+          echo "143d8601940b2bbf78f5890944121d33  tools/v39.py" | md5sum -c -
+          python3 tools/v39.py
+          base64 -d tools/v40.py.b64 | gunzip > tools/v40.py
+          echo "48d322ac4e92289cc1a0989c4e85d9ee  tools/v40.py" | md5sum -c -
+          python3 tools/v40.py
+          cat tools/v41.py.b64.c00 tools/v41.py.b64.c01 tools/v41.py.b64.c02 tools/v41.py.b64.c03 tools/v41.py.b64.c04 tools/v41.py.b64.c05 tools/v41.py.b64.c06 tools/v41.py.b64.c07 tools/v41.py.b64.c08 tools/v41.py.b64.c09 | base64 -d | gunzip > tools/v41.py
+          python3 tools/v41.py
+          python3 tools/v42.py
+          python3 tools/v43.py
+          python3 tools/v44.py
+          python3 tools/v45.py
+          python3 tools/v46.py
+          python3 tools/v47.py
+          python3 tools/v48.py
+          python3 tools/v49.py
+          python3 tools/v50.py
+          python3 tools/v51.py
+          python3 tools/v52.py
+          python3 tools/v53.py
+          python3 tools/v54.py
+          python3 tools/v55.py
+          python3 tools/v56.py
+          python3 tools/v57.py
+          python3 tools/v58.py
+          python3 tools/v59.py
+          python3 tools/v60.py
+          python3 tools/v61.py
+          python3 tools/v62.py
+          python3 tools/v63.py
+          python3 tools/v64.py
+          python3 tools/v65.py
+          python3 tools/v66.py
+          base64 -d tools/v67.py.b64 | gunzip > tools/v67.py
+          python3 tools/v67.py
+          python3 tools/v68.py
+          python3 tools/v69.py
+          python3 tools/v70.py
+          python3 tools/v71.py
+          python3 tools/v72.py
+          python3 tools/v73.py
+          python3 tools/v74.py
+          python3 tools/v75.py
+          python3 tools/v76.py
+          python3 tools/v76fix.py
+          python3 tools/v77.py
+          python3 tools/v78.py
+          python3 tools/v79.py
+          python3 tools/v80.py
+          python3 tools/v81.py
+          python3 tools/v82.py
+          python3 tools/v83.py
+          python3 tools/v84.py
+          python3 tools/v85.py
+          python3 tools/v86.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/8j2ag60xeb" -o tools/v87.py && python3 tools/v87.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/AUkhCGWVk3" -o tools/v88.py && python3 tools/v88.py
+          python3 tools/v89.py
+          python3 tools/v90.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/b30dUAiU3p" -o tools/v91.py && python3 tools/v91.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/GWiCbZfPMG" -o tools/v92.py && python3 tools/v92.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/HPqtEJendB" -o tools/v93.py && python3 tools/v93.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/7HVoOqBxd4" -o tools/v94.py && python3 tools/v94.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/ZlgrZPz7hR" -o tools/v95.py && python3 tools/v95.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/Qd3OZOKIKe" -o tools/v96.py && python3 tools/v96.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/4ut42GWWKh" -o tools/v97.py && python3 tools/v97.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/WUH4cDrCQT" -o tools/v98.py && python3 tools/v98.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/obMTRe5URI" -o tools/v99.py && python3 tools/v99.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/pBoXnziUDi" -o tools/v100.py && python3 tools/v100.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/kGA1HBQ3F8" -o tools/v102.py && python3 tools/v102.py
+          git diff --stat
+          git config user.email "ci@local"
+          git config user.name "ci"
+          git add -A || true
+          git commit -m "ci: apply v4.1 patches [skip ci]" || true
+          git push || echo "push skipped"
+
+      - name: Make icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tools/make_icon.py
+
+      - name: Build aligned QuickJS native lib
+        run: |
+          if [ -d "$ANDROID_HOME/cmake" ]; then echo "$(ls -d "$ANDROID_HOME/cmake"/*/bin)" >> "$GITHUB_PATH"; fi
+          bash tools/build_qjs_so.sh
+
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Collect
+        if: success()
+        run: |
+          mkdir -p out2
+          cp app/build/outputs/apk/release/*.apk out2/LXPlayer.apk
+          ls -lh out2
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: lxplayer-apk
+          path: out2/*.apk
+
+      - name: Publish release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rel-${{ github.run_number }}
+          name: rel-${{ github.run_number }}
+          files: out2/*.apk
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dump build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tail -c 50000 build.log > tail.txt || echo 'no build.log' > tail.txt
+          {
+            echo "===== PATCH LOG (last 40000 chars) ====="
+            tail -c 40000 patch.log || echo 'no patch.log'
+          } >> tail.txt
+          gh release create rellog-${{ github.run_number }} --title "rellog-${{ github.run_number }}" --notes-file tail.txt --prerelease || true
