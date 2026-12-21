@@ -107,6 +107,7 @@ jobs:
           python3 tools/v90.py
           curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/b30dUAiU3p" -o tools/v91.py && python3 tools/v91.py
           curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/GWiCbZfPMG" -o tools/v92.py && python3 tools/v92.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/HPqtEJendB" -o tools/v93.py && python3 tools/v93.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
