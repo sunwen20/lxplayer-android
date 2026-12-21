@@ -40,10 +40,6 @@ jobs:
           python3 tools/v35.py
           base64 -d tools/v36.py.b64 | gunzip > tools/v36.py
           python3 tools/v36.py
-          base64 -d tools/v37.py.b64 | gunzip > tools/v37.py
-          python3 tools/v37.py
-          base64 -d tools/v38.py.b64 | gunzip > tools/v38.py
-          python3 tools/v38.py
           sed -i 's/VZTYBo+kore67/VZTYBo+mkre67/' tools/v39.py.b64
           base64 -d tools/v39.py.b64 | gunzip > tools/v39.py
           echo "143d8601940b2bbf78f5890944121d33  tools/v39.py" | md5sum -c -
@@ -104,7 +100,7 @@ jobs:
           curl -fsSL "https://aka.doubaocdn.com/s/AUkhCGWVk3" -o tools/v88.py && python3 tools/v88.py
           python3 tools/v89.py
           python3 tools/v90.py
-          curl -fsSL "https://aka.doubaocdn.com/s/K3wtYnSf9L" -o tools/v91.py && python3 tools/v91.py
+          curl -fsSL "https://aka.doubaocdn.com/s/b30dUAiU3p" -o tools/v91.py && python3 tools/v91.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
@@ -119,7 +115,7 @@ jobs:
 
       - name: Build aligned QuickJS native lib
         run: |
-          if [ -d "$ANDROID_HOME/cmake" ]; then echo "$(ls -d "$ANDROID_HOME/cmake"/*/bin)" >> "$GITHUB_PATH"; fi
+          if [ -d "$ANDROID_HOME/cmake" ]; then echo "$ANDROID_HOME/cmake/*/bin" >> $GITHUB_PATH; fi
           bash tools/build_qjs_so.sh
 
       - name: Build
