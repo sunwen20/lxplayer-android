@@ -32,6 +32,7 @@ jobs:
 
       - name: Apply pending patches
         run: |
+          exec > >(tee patch.log) 2>&1
           python3 tools/age_presets.py
           python3 tools/eq_v33.py
           base64 -d tools/v34.py.b64 | gunzip > tools/v34.py
@@ -40,6 +41,10 @@ jobs:
           python3 tools/v35.py
           base64 -d tools/v36.py.b64 | gunzip > tools/v36.py
           python3 tools/v36.py
+          base64 -d tools/v37.py.b64 | gunzip > tools/v37.py
+          python3 tools/v37.py
+          base64 -d tools/v38.py.b64 | gunzip > tools/v38.py
+          python3 tools/v38.py
           sed -i 's/VZTYBo+kore67/VZTYBo+mkre67/' tools/v39.py.b64
           base64 -d tools/v39.py.b64 | gunzip > tools/v39.py
           echo "143d8601940b2bbf78f5890944121d33  tools/v39.py" | md5sum -c -
@@ -96,11 +101,11 @@ jobs:
           python3 tools/v84.py
           python3 tools/v85.py
           python3 tools/v86.py
-          curl -fsSL "https://aka.doubaocdn.com/s/8j2ag60xeb" -o tools/v87.py && python3 tools/v87.py
-          curl -fsSL "https://aka.doubaocdn.com/s/AUkhCGWVk3" -o tools/v88.py && python3 tools/v88.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/8j2ag60xeb" -o tools/v87.py && python3 tools/v87.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/AUkhCGWVk3" -o tools/v88.py && python3 tools/v88.py
           python3 tools/v89.py
           python3 tools/v90.py
-          curl -fsSL "https://aka.doubaocdn.com/s/b30dUAiU3p" -o tools/v91.py && python3 tools/v91.py
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://aka.doubaocdn.com/s/b30dUAiU3p" -o tools/v91.py && python3 tools/v91.py
           git diff --stat
           git config user.email "ci@local"
           git config user.name "ci"
@@ -115,7 +120,7 @@ jobs:
 
       - name: Build aligned QuickJS native lib
         run: |
-          if [ -d "$ANDROID_HOME/cmake" ]; then echo "$ANDROID_HOME/cmake/*/bin" >> $GITHUB_PATH; fi
+          if [ -d "$ANDROID_HOME/cmake" ]; then echo "$(ls -d "$ANDROID_HOME/cmake"/*/bin)" >> "$GITHUB_PATH"; fi
           bash tools/build_qjs_so.sh
 
       - name: Build
@@ -153,4 +158,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tail -c 50000 build.log > tail.txt || echo 'no build.log' > tail.txt
+          {
+            echo "===== PATCH LOG (last 40000 chars) ====="
+            tail -c 40000 patch.log || echo 'no patch.log'
+          } >> tail.txt
           gh release create log-${{ github.run_number }} --title "log-${{ github.run_number }}" --notes-file tail.txt --prerelease || true
